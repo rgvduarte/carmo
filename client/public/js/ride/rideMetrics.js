@@ -16,7 +16,7 @@ import { POWER_CAP_W } from "./powerAnalysis.js";
 import { zoneFor } from "./workout.js";
 
 /** Rolling window of weighted power, in seconds. */
-export const NP_WINDOW_S = 30;
+export const WEIGHTED_WINDOW_S = 30;
 /** Window of the smoothed "3 s" power. */
 export const SHORT_WINDOW_S = 3;
 const MAX_GAP_MS = 5000;
@@ -27,9 +27,9 @@ export class RideMetrics {
   #seconds = 0;
   #joules = 0;
   #maxPower = 0;
-  #np = { sum4: 0, count: 0 };
-  /** The last NP_WINDOW_S seconds of this stretch, as a ring with its sum. */
-  #window = { values: new Float64Array(NP_WINDOW_S), sum: 0, filled: 0, next: 0 };
+  #weighted = { sum4: 0, count: 0 };
+  /** The last WEIGHTED_WINDOW_S seconds of this stretch, as a ring with its sum. */
+  #window = { values: new Float64Array(WEIGHTED_WINDOW_S), sum: 0, filled: 0, next: 0 };
   /** The last SHORT_WINDOW_S seconds, across stretches. */
   #short = [];
   #heart = { sum: 0, count: 0 };
@@ -96,11 +96,11 @@ export class RideMetrics {
     const w = this.#window;
     w.sum += power - w.values[w.next];
     w.values[w.next] = power;
-    w.next = (w.next + 1) % NP_WINDOW_S;
-    w.filled = Math.min(NP_WINDOW_S, w.filled + 1);
-    if (w.filled === NP_WINDOW_S) {
-      this.#np.sum4 += (w.sum / NP_WINDOW_S) ** 4;
-      this.#np.count += 1;
+    w.next = (w.next + 1) % WEIGHTED_WINDOW_S;
+    w.filled = Math.min(WEIGHTED_WINDOW_S, w.filled + 1);
+    if (w.filled === WEIGHTED_WINDOW_S) {
+      this.#weighted.sum4 += (w.sum / WEIGHTED_WINDOW_S) ** 4;
+      this.#weighted.count += 1;
     }
   }
 
@@ -115,7 +115,7 @@ export class RideMetrics {
       seconds,
       avgPower: seconds ? this.#joules / seconds : null,
       power3s: this.#short.length ? this.#short.reduce((a, b) => a + b, 0) / this.#short.length : null,
-      weightedPower: this.#np.count ? (this.#np.sum4 / this.#np.count) ** 0.25 : null,
+      weightedPower: this.#weighted.count ? (this.#weighted.sum4 / this.#weighted.count) ** 0.25 : null,
       maxPower: this.#maxPower,
       kJ: this.#joules / 1000,
       avgHeartRate: this.#heart.count ? this.#heart.sum / this.#heart.count : null,

@@ -501,7 +501,7 @@ is described in `docs/gocarmo-server-settings.md`; in short:
 
 ### 29.11.2026 — a clearer look for the 3D world, a metrics panel on the ride screen
 
-- **Sky, haze and light** (`js/view3d/renderer.js`, `js/view3d/lighting.js`):
+- **Sky, haze and light** (`js/view3d/renderer.js`, `js/view3d/lighting.js`; the shader hash is third-party, see «Third-party material added by this fork»):
   the sky deepens to blue faster above a bright band of haze at the horizon,
   and has a sun disc with a soft edge, a halo and a wide glow; the haze is
   warmer towards the sun, and the fog of far hills is that same haze, so they
@@ -566,6 +566,31 @@ is described in `docs/gocarmo-server-settings.md`; in short:
   for this fork: it holds only the digit 1, widened to the width of the other
   digits so that live numbers do not shift. Same licence (SIL OFL 1.1,
   `anton-OFL.txt`); Anton declares no Reserved Font Name.
+
+- **Shader hash**: the `hash12` function in `client/public/js/view3d/renderer.js`
+  (used by the sky dither and the ground detail) is "Hash without Sine" by
+  David Hoskins (https://www.shadertoy.com/view/4djSRW), under the MIT
+  licence:
+
+  > Copyright (c) 2014 David Hoskins.
+  >
+  > Permission is hereby granted, free of charge, to any person obtaining a copy
+  > of this software and associated documentation files (the "Software"), to deal
+  > in the Software without restriction, including without limitation the rights
+  > to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  > copies of the Software, and to permit persons to whom the Software is
+  > furnished to do so, subject to the following conditions:
+  >
+  > The above copyright notice and this permission notice shall be included in all
+  > copies or substantial portions of the Software.
+  >
+  > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  > IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  > FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  > AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  > SOFTWARE.
 
 - **QR code encoder**: `client/public/vendor/qrcode-generator/qrcode.mjs`
   is `dist/qrcode.mjs` of the npm package `qrcode-generator` 2.0.4, QR Code

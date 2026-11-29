@@ -1,7 +1,7 @@
 // GOCARMO Ride: the maths of the in-ride metrics panel.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RideMetrics, wattsPerKg, zoneBar, zoneSegments, heartZone, lapProgress, segmentProgress, NP_WINDOW_S } from "../public/js/ride/rideMetrics.js";
+import { RideMetrics, wattsPerKg, zoneBar, zoneSegments, heartZone, lapProgress, segmentProgress, WEIGHTED_WINDOW_S } from "../public/js/ride/rideMetrics.js";
 import { weightedPower as summaryWeightedPower } from "../public/js/ride/powerAnalysis.js";
 import { RouteGeometry } from "../public/js/route/geometry.js";
 
@@ -19,7 +19,7 @@ function metricsOf(samples) {
 /** Weighted (normalized) power by its definition: 4th root of the mean of (30 s rolling mean)^4, over 1 Hz watts. */
 function referenceWp(series) {
   const rolling = [];
-  for (let end = NP_WINDOW_S; end <= series.length; end += 1) rolling.push(series.slice(end - NP_WINDOW_S, end).reduce((a, b) => a + b, 0) / NP_WINDOW_S);
+  for (let end = WEIGHTED_WINDOW_S; end <= series.length; end += 1) rolling.push(series.slice(end - WEIGHTED_WINDOW_S, end).reduce((a, b) => a + b, 0) / WEIGHTED_WINDOW_S);
   return (rolling.reduce((a, r) => a + r ** 4, 0) / rolling.length) ** 0.25;
 }
 

@@ -10,7 +10,7 @@
  * left in it.
  *
  * `metricsModel` is pure (numbers to texts); `createMetricsPanel` builds the
- * DOM once and only writes texts and styles that changed, about once a second.
+ * DOM once and only writes texts and styles that changed, at most four times a second.
  */
 import { t } from "../i18n/i18n.js";
 import { formatDuration, formatElevation, formatLength, formatNumber } from "../util/format.js";

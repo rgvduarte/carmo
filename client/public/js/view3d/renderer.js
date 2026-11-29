@@ -26,7 +26,8 @@ vec3 hazeColor(vec3 direction, vec3 horizon, vec3 sunDirection, vec3 sunColor) {
   return horizon + sunColor * (pow(toward, 6.0) * 0.16 + pow(toward, 24.0) * 0.12);
 }`;
 
-/** Screen-space dither (±0.5 of an 8-bit step) against banding in the sky's gradient and the fog. */
+/** Screen-space dither (±0.5 of an 8-bit step) against banding in the sky's gradient and the fog.
+ * Its hash is "Hash without Sine" hash12, © 2014 David Hoskins, MIT licence (see NOTICE.md). */
 const DITHER = `
 float dither(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -82,6 +83,7 @@ ${HAZE}
 ${DITHER}
 
 // Value noise on a sin-free hash (stable far from the origin on every GPU).
+// hash12: "Hash without Sine", © 2014 David Hoskins, MIT licence (see NOTICE.md).
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
