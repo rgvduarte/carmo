@@ -119,6 +119,9 @@ import { initAbout, setSourceLinks } from "./view/about.js";
 import { initHowItWorks } from "./view/howItWorks.js";
 import { copyText, initFrame, leaveTo } from "./util/frame.js";
 import { APP_NAME, withServer } from "./brand.js";
+// GOCARMO Ride: the in-ride metrics panel.
+import { RideMetrics } from "./ride/rideMetrics.js";
+import { createMetricsPanel, metricsModel } from "./view/metricsPanel.js";
 
 // Inside the OpenRadlr app: native Bluetooth, wake lock and file saving (docs/app.md).
 const nativeApp = installNativeApp();
@@ -638,6 +641,7 @@ async function offerFtp() {
 
 function initSetup() {
   relocaliseHooks.push(renderUnits, showLevel, renderFtpSource, renderDeviceLines, renderWorkoutPick, renderStartMenu, initBiomePicker);
+  relocaliseHooks.push(() => app.metricsPanel?.relabel());
   $("lang-select").addEventListener("change", (event) => changeLanguage(event.target.value));
   setUnits(app.profile.units);
   $("name").value = app.profile.name;
@@ -2197,6 +2201,8 @@ function startRide() {
 
   app.recorder = new RideRecorder();
   if (app.restored) restoreRide(app.restored);
+  // A restored ride's figures start from its recording so far.
+  for (const sample of app.rideMetrics ? app.recorder.samples : []) app.rideMetrics.add(sample);
   startSplits();
   initFinish();
   initAfkPrompt();
@@ -2247,6 +2253,7 @@ function startRoad({ simulated, setSimPower }) {
     toggleRace: () => toggleRace(),
     toggleMenu: () => toggleMenu(),
     takePhoto: () => takePhoto(),
+    toggleMetrics: () => app.metricsPanel?.toggle(),
     // A finished ride's recorder stays as it was.
     togglePause: () => app.finished || performPause(app.pause?.toggle(now()) ?? [], now()),
     closePanels: () => closeTopPanel(),
@@ -3679,6 +3686,35 @@ function initHud() {
   setLayoutChoice(readSetting(LAYOUT_KEY) ?? "auto", { remember: false });
   setRouteMapOpen(readSetting(ROUTE_MAP_KEY) !== "off", { remember: false });
   $("route-map-toggle").addEventListener("click", () => setRouteMapOpen($("route-map").dataset.open !== "true"));
+  // GOCARMO Ride: the metrics panel, compact until "More metrics" (I); its open state is remembered.
+  app.rideMetrics = new RideMetrics();
+  app.metricsPanel = createMetricsPanel($("metrics-panel"), { storage: browserStorage() });
+  app.metricsShownAt = null;
+  app.trainingBlock = null;
+}
+
+/**
+ * GOCARMO Ride: the metrics panel's figures, four times a second at most and
+ * only while a layout shows it (texts that did not change are not written).
+ */
+function renderMetricsPanel(me, { power, heartRate, target }, time) {
+  if (!app.metricsPanel || (app.layout !== "cockpit" && app.layout !== "training")) return;
+  if (app.metricsShownAt !== null && time - app.metricsShownAt < 0.25 && time >= app.metricsShownAt) return;
+  app.metricsShownAt = time;
+  const onRoute = me && me.route !== OFF_ROUTE_ID && (me.route ?? app.route.id) === app.route.id;
+  const block = app.trainingBlock;
+  app.metricsPanel.update(
+    metricsModel({
+      snapshot: app.rideMetrics.snapshot(),
+      power: power || 0,
+      ftp: app.training.player?.ftp ?? app.profile.ftp,
+      heartRate,
+      maxHeartRate: app.profile.maxHeartRate ?? null,
+      route: onRoute ? app.route : null,
+      distance: onRoute ? me.distance : null,
+      workout: block ? { target, remainingS: block.remainingS } : null,
+    }),
+  );
 }
 
 /** Shows or hides the route map; the button stays, to bring it back. */
@@ -4232,6 +4268,10 @@ function renderWorkoutProgress(time) {
   app.ftpTest?.tick(time, app.session.latest);
   if (app.ftpTest?.state === "warmup") renderFtpTest();
   const workout = app.training.workout;
+  // GOCARMO Ride: the block for the metrics panel; its average starts with the block.
+  const block = state && !state.finished && workout ? { index: state.index, remainingS: state.segmentRemainingS } : null;
+  if (block && block.index !== app.trainingBlock?.index) app.rideMetrics?.markInterval();
+  app.trainingBlock = block;
   if (!state || state.finished || !workout) return;
   const paused = app.training.player?.paused;
 
@@ -4754,7 +4794,7 @@ function frame() {
   const position = me ? app.route.positionAt(me.distance) : null;
   const onRoad = me && me.route !== OFF_ROUTE_ID;
   // No samples while paused: the ride file holds the pause instead (#89).
-  const kept = !app.finished && !app.pause?.pausedAt && app.recorder.add({
+  const sample = app.finished || app.pause?.pausedAt ? null : {
     t: Date.now(),
     ...(position ? toLatLon(position.x, position.y, app.route.geo) : {}),
     route: onRoad ? (me.route ?? app.route.id) : null,
@@ -4766,8 +4806,13 @@ function frame() {
     // Offline the rider's last state is stale: they don't move until the server is back.
     speed: app.offline ? 0 : (me?.speed ?? 0),
     elevation: me ? app.route.elevationAt(me.distance) : null,
-  });
+  };
+  const kept = sample !== null && app.recorder.add(sample);
   if (kept) updateSplits();
+  // GOCARMO Ride: the panel's figures take the recorder's samples; a pause splits them.
+  if (kept) app.rideMetrics?.add(sample);
+  else if (app.pause?.pausedAt) app.rideMetrics?.split();
+  renderMetricsPanel(me, { power, heartRate, target }, time);
   if (me && !app.finished) checkMilestones(me, time);
 
   const draftText = draft ? t("hud.drafting", { percent: draft.savingPercent }) : "";

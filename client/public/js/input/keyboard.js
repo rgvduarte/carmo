@@ -26,6 +26,8 @@ export const KEY_BINDINGS = Object.freeze({
   KeyJ: "toggleRace",
   KeyM: "toggleMenu",
   KeyP: "takePhoto",
+  // GOCARMO Ride: opens and closes the in-ride metrics panel.
+  KeyI: "toggleMetrics",
   Space: "togglePause",
   Escape: "closePanels",
 });

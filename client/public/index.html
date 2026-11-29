@@ -59,6 +59,7 @@
     <link rel="modulepreload" href="js/ride/milestones.js" />
     <link rel="modulepreload" href="js/ride/rideAutosave.js" />
     <link rel="modulepreload" href="js/ride/rideHistory.js" />
+    <link rel="modulepreload" href="js/ride/rideMetrics.js" />
     <link rel="modulepreload" href="js/ride/ridePause.js" />
     <link rel="modulepreload" href="js/ride/rideRecorder.js" />
     <link rel="modulepreload" href="js/ride/rideSession.js" />
@@ -91,6 +92,7 @@
     <link rel="modulepreload" href="js/view/menuDialog.js" />
     <link rel="modulepreload" href="js/view/menuPages.js" />
     <link rel="modulepreload" href="js/view/menuStage.js" />
+    <link rel="modulepreload" href="js/view/metricsPanel.js" />
     <link rel="modulepreload" href="js/view/minimapView.js" />
     <link rel="modulepreload" href="js/view/overviewView.js" />
     <link rel="modulepreload" href="js/view/paddleView.js" />
@@ -573,6 +575,9 @@
             </div>
             <button type="button" id="shift-up" class="gear-button" aria-label="Harder gear (E)" data-i18n-attr="aria-label:ride.harderGearE">+</button>
           </div>
+
+          <!-- GOCARMO Ride: live ride metrics (js/view/metricsPanel.js), compact until "More metrics" (key I). -->
+          <section class="metrics-panel route-only" id="metrics-panel" aria-label="Ride metrics" data-i18n-attr="aria-label:metrics.title" data-open="false"></section>
 
           <!-- Notices: status pills, junction, race and event calls, sprint/KOM countdown, splits and
                milestones. On large screens each keeps its own place; on phones they stack (styles.css). -->

@@ -11,8 +11,9 @@ export const TIME_PRESETS = Object.freeze({
     label: "Day", // i18n-ok (English id label; the UI translates by mode)
     sun: normalize([0.55, 0.62, 0.32]),
     sunColor: [1.0, 0.94, 0.82],
-    zenith: [0.3, 0.52, 0.84],
-    horizon: [0.76, 0.85, 0.93],
+    // GOCARMO Ride: a deeper blue overhead and a slightly warmer haze (with renderer.js's new sky).
+    zenith: [0.25, 0.47, 0.83],
+    horizon: [0.79, 0.86, 0.92],
     ground: [0.4, 0.38, 0.3],
     cloudTint: [1, 1, 1],
     fog: [260, 4200],

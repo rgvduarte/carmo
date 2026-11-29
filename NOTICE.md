@@ -499,6 +499,63 @@ is described in `docs/gocarmo-server-settings.md`; in short:
   most 400 points of the lap. On a route drawn from others' map data
   (Lanzarote Lava 180) the map shows «© OpenStreetMap» in its corner.
 
+### 29.11.2026 — a clearer look for the 3D world, a metrics panel on the ride screen
+
+- **Sky, haze and light** (`js/view3d/renderer.js`, `js/view3d/lighting.js`):
+  the sky deepens to blue faster above a bright band of haze at the horizon,
+  and has a sun disc with a soft edge, a halo and a wide glow; the haze is
+  warmer towards the sun, and the fog of far hills is that same haze, so they
+  melt into the sky behind them. The day's sky is a little deeper overhead
+  and warmer at the horizon. The world is lit by the whole sky dome (zenith
+  and horizon) instead of its deep blue alone, which tinted the grass grey,
+  with a slightly wrapped sun and a faint sheen where the sun glints. A mild
+  colour grade after the tone mapping (a little more saturation and
+  contrast, a touch warmer) and a dither of half an 8-bit step against
+  banding in the sky.
+- **Ground detail** (`renderer.js`, `js/view3d/view3d.js`): on graphics
+  "High" (the default), the ground (faces that look up: grass, fields,
+  tarmac) gets lighter and darker patches from world-space noise and, within
+  34 m of the camera, a fine grain; riders, crowds, water and clouds do not.
+  "Low" turns it off with the shadows, as before.
+- **Cost**: no draw call, pass or texture added; the extra work is in the
+  fragment shaders. Measured in headless Chromium with software GL
+  (SwiftShader, which runs shaders on the CPU and so exaggerates their
+  cost): the same frame drawn and waited for, before and after, three runs each of two viewpoints at 1440 × 900 on "High" took 4 % longer
+  in all (the start line 9 %, a hillside 1 % less; the runs themselves
+  differ by up to 10 %), with the same number of draw calls (700 to 970 a
+  frame). The script work of a frame, panel included, stayed at 2 to 2.5 ms.
+  The extra shader work is a few dozen arithmetic operations per pixel,
+  skipped where it would not show (the haze where there is no fog, the grain
+  beyond 34 m, the ground detail on "Low").
+- **The rider's jersey** (`view3d.js`, `jerseyTint`): lifted less
+  (`[1.03, 0.93, 0.84]`, was `[1.2, 1.1, 0.9]`), because the colour grade
+  made the old lift read yellow instead of the page's gold.
+- **Metrics panel** (new `js/ride/rideMetrics.js` and
+  `js/view/metricsPanel.js`; `main.js`, `index.html`, `styles.css`,
+  `js/input/keyboard.js`, `js/i18n/`): in the free-ride and training
+  layouts, a near-black panel on the right (on phones bottom right, above the
+  grade) adds what the HUD did not show: the power zone on a bar from 0 to
+  150 % of FTP with my power as a needle, and 3 s, weighted and average power.
+  "More metrics" (key I, new action `toggleMetrics`) adds the work in kJ,
+  the metres climbed, how far round the lap, the climb or sprint I am in
+  with the metres left, the heart-rate zone when a maximum heart rate is
+  known (the profile has none yet, so it stays hidden), and in a workout the
+  block's target, my average power in the block and the time left in it.
+  Open or closed is remembered in `localStorage` (key
+  `gocarmo.metricsPanel`). Power now, W/kg, the zone's name, speed,
+  cadence, heart rate, grade, distance and time stay where the HUD shows
+  them. The figures take the ride recorder's samples (one a second) with
+  running totals, so a sample costs the same however long the ride; weighted
+  power is the 4th root of the mean 4th power of the 30 s rolling average,
+  as in the ride summary, and a pause starts a new 30 s window. The panel is
+  written at most four times a second and only what changed. Labels in
+  English, German and Portuguese (`metrics.*`). The panel says "weighted
+  power", as the game's summary does, not the name of another product's
+  metric.
+- **Tests**: new `rideMetrics.test.js` (the maths, against the summary's
+  weighted power) and `metricsPanel.test.js` (the panel on a fake DOM, the I
+  key, the remembered state).
+
 ## Third-party material added by this fork
 
 - **Fonts** in `client/public/fonts/`: Anton (© The Anton Project Authors),

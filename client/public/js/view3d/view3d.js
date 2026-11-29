@@ -74,9 +74,10 @@ export function hexToRgb(hex) {
  * The rider's own jersey in the 3D world. The world's light dims and cools a
  * flat colour, so gocarmo.com's gold read as khaki on the rider's back; it is
  * lifted towards warm before lighting (a tint may pass 1, the shader clamps
- * at the end) and comes out as the gold of the page.
+ * at the end) and comes out as the gold of the page. (Lowered with the
+ * colour grade of 29.11.2026, which lifts saturation: the old lift read yellow.)
  */
-const JERSEY_LIFT = Object.freeze([1.2, 1.1, 0.9]);
+const JERSEY_LIFT = Object.freeze([1.03, 0.93, 0.84]);
 export const jerseyTint = (hex) => hexToRgb(hex).map((channel, i) => channel * JERSEY_LIFT[i]);
 
 /** Bot teams' kit colours as tints (#64). */
@@ -871,7 +872,8 @@ export class View3D {
    * once for the screen and, in a workout, once more for the side view.
    */
   #drawWorld({ light, lens, high, visible, vehicles, crowd, lemons, rotorMatrices }, { viewProjection, inverseViewProjection, eye, forward }) {
-    this.renderer.begin({ viewProjection, inverseViewProjection, camera: eye, ...light, shadowStrength: high ? light.shadowStrength : 0 });
+    // GOCARMO Ride: ground patches and grain on "high" (renderer.js), for the static world only.
+    this.renderer.begin({ viewProjection, inverseViewProjection, camera: eye, ...light, shadowStrength: high ? light.shadowStrength : 0, detail: high ? 1 : 0 });
     this.renderer.draw(this.meshes.horizon, this.identity);
     this.renderer.draw(this.meshes.islands, this.identity);
     for (const [group, chunks] of Object.entries(this.chunks)) {
@@ -884,6 +886,7 @@ export class View3D {
         else this.renderer.draw(chunk.handle, this.identity);
       }
     }
+    this.renderer.setDetail?.(0);
     this.renderer.drawBright(this.meshes.arches, this.identity);
     for (const band of this.#highlights) this.renderer.drawBright(band.handle, this.identity, band.glow);
     this.renderer.drawCloudLayer(this.clouds, this.identity, light.cloudTint);

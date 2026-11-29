@@ -3,11 +3,36 @@
  *
  * Passes per frame:
  * 0. shadow — depth of the shadow casters as seen from the sun (shadow map)
- * 1. sky    — full-screen gradient with sun glow (no geometry)
+ * 1. sky    — full-screen gradient with sun disc, glow and horizon haze (no geometry)
  * 2. opaque — sun (shadowed, PCF-filtered) + sky/ground hemisphere light,
- *             rim light, distance and height fog, tone mapping
+ *             rim light, a faint sun sheen, ground patches and grain (quality
+ *             "high"), distance and height fog in the sky's own haze colour,
+ *             tone mapping and a mild colour grade
  * 3. blended — water and contact shadows, depth-tested but not written
+ *
+ * GOCARMO Ride: the sky, haze, light balance, colour grade and ground detail
+ * are this fork's (see NOTICE.md, 29.11.2026); no pass or draw call was added.
  */
+
+/**
+ * The haze at the horizon in a view direction: the horizon colour, warmed
+ * towards the sun. The sky shader draws it at the horizon and the mesh shader
+ * fogs into it, so far hills melt into the sky behind them.
+ */
+const HAZE = `
+vec3 hazeColor(vec3 direction, vec3 horizon, vec3 sunDirection, vec3 sunColor) {
+  vec3 level = normalize(vec3(direction.x, max(direction.y, 0.0) * 0.35, direction.z) + vec3(0.0, 1e-4, 0.0));
+  float toward = max(dot(level, sunDirection), 0.0);
+  return horizon + sunColor * (pow(toward, 6.0) * 0.16 + pow(toward, 24.0) * 0.12);
+}`;
+
+/** Screen-space dither (±0.5 of an 8-bit step) against banding in the sky's gradient and the fog. */
+const DITHER = `
+float dither(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return (fract((p3.x + p3.y) * p3.z) - 0.5) / 255.0;
+}`;
 
 const MESH_VERTEX = `#version 300 es
 in vec3 a_position;
@@ -51,13 +76,33 @@ uniform vec2 u_fogRange;
 uniform float u_alpha;
 uniform float u_unlit;
 uniform float u_fogScale;
+uniform float u_detail;
 out vec4 outColor;
+${HAZE}
+${DITHER}
+
+// Value noise on a sin-free hash (stable far from the origin on every GPU).
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float valueNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 
 vec3 toneMap(vec3 c) {
   // Gentle exposure + roll-off: whites stay white, highlights never clip harshly.
-  c *= 1.2;
-  c = c / (1.0 + c * 0.22);
-  return pow(c, vec3(0.95));
+  c *= 1.16;
+  c = c / (1.0 + c * 0.2);
+  // Colour grade: a little more saturation and contrast, a touch warmer.
+  float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(vec3(luma), c, 1.14);
+  c = (c - 0.5) * 1.05 + 0.5;
+  return clamp(c * vec3(1.02, 1.0, 0.965), 0.0, 1.0);
 }
 
 float sunVisibility() {
@@ -79,18 +124,37 @@ float sunVisibility() {
 void main() {
   vec3 n = normalize(v_normal);
   if (!gl_FrontFacing) n = -n;
-  float sun = max(dot(n, u_sunDirection), 0.0) * sunVisibility();
-  vec3 ambient = mix(u_groundColor, u_skyColor, n.y * 0.5 + 0.5);
   vec3 toCamera = normalize(u_cameraPosition - v_world);
-  // Soft rim light keeps silhouettes readable against the terrain.
-  float rim = pow(1.0 - max(dot(n, toCamera), 0.0), 3.0) * 0.18;
-  vec3 lit = v_color * (ambient * 0.62 + u_sunColor * sun * 0.85) + rim * u_skyColor;
-  lit = mix(lit, v_color, u_unlit);
   float distance = length(v_world - u_cameraPosition);
+  vec3 albedo = v_color;
+  if (u_detail > 0.0) {
+    // Ground only (faces that look up): patches of lighter and darker grass or
+    // tarmac, and a fine grain near the camera that fades before it can shimmer.
+    float up = smoothstep(0.55, 0.9, n.y) * u_detail;
+    float fine = distance < 700.0 ? mix(valueNoise(v_world.xz * 0.21), 0.5, smoothstep(220.0, 700.0, distance)) : 0.5;
+    float patches = valueNoise(v_world.xz * 0.055) * 0.6 + fine * 0.4;
+    float grain = distance < 34.0 ? (valueNoise(v_world.xz * 3.1) - 0.5) * (1.0 - smoothstep(6.0, 34.0, distance)) : 0.0;
+    albedo *= 1.0 + up * ((patches - 0.5) * 0.24 + grain * 0.14);
+  }
+  float shade = sunVisibility();
+  // Slightly wrapped sun: the terminator is soft, low-poly facets still read.
+  float sun = clamp((dot(n, u_sunDirection) + 0.08) / 1.08, 0.0, 1.0) * shade;
+  // Sky light from the whole dome (zenith and horizon), not only the deep blue overhead.
+  vec3 skyLight = mix(u_fogColor, u_skyColor, 0.55);
+  vec3 ambient = mix(u_groundColor, skyLight, n.y * 0.5 + 0.5);
+  // Soft rim light keeps silhouettes readable against the terrain.
+  float rim = pow(1.0 - max(dot(n, toCamera), 0.0), 3.0) * 0.16;
+  // A faint sheen where the sun glints (jerseys, frames, tarmac against the light).
+  float sheen = pow(max(dot(n, normalize(u_sunDirection + toCamera)), 0.0), 28.0) * 0.1 * shade;
+  vec3 lit = albedo * (ambient * 0.56 + u_sunColor * sun * 0.94) + rim * skyLight + sheen * u_sunColor;
+  lit = mix(lit, albedo, u_unlit);
   float fog = smoothstep(u_fogRange.x, u_fogRange.y, distance);
   // Height fog: distant valleys get hazier than mountain tops.
   fog = clamp(fog * (1.15 - 0.3 * smoothstep(0.0, 250.0, v_world.y - u_cameraPosition.y)), 0.0, 1.0) * u_fogScale;
-  outColor = vec4(mix(toneMap(lit), u_fogColor, fog), u_alpha);
+  vec3 color = toneMap(lit);
+  // Most of what is near has no fog: only the fogged pay for the haze.
+  if (fog > 0.0) color = mix(color, hazeColor(-toCamera, u_fogColor, u_sunDirection, u_sunColor), fog);
+  outColor = vec4(color + dither(gl_FragCoord.xy), u_alpha);
 }`;
 
 const DEPTH_VERTEX = `#version 300 es
@@ -123,14 +187,20 @@ uniform vec3 u_zenithColor;
 uniform vec3 u_horizonColor;
 uniform vec3 u_sunColor;
 out vec4 outColor;
+${HAZE}
+${DITHER}
 void main() {
   vec4 far = u_inverseViewProjection * vec4(v_ndc, 1.0, 1.0);
   vec3 direction = normalize(far.xyz / far.w - u_cameraPosition);
   float height = clamp(direction.y, -0.1, 1.0);
-  vec3 sky = mix(u_horizonColor, u_zenithColor, pow(max(height, 0.0), 0.55));
+  // A bright band of haze along the horizon, then the blue deepens quickly.
+  vec3 haze = hazeColor(direction, u_horizonColor, u_sunDirection, u_sunColor);
+  vec3 sky = mix(haze, u_zenithColor, pow(smoothstep(-0.02, 0.62, height), 0.62));
   float sunAmount = max(dot(direction, u_sunDirection), 0.0);
-  sky += u_sunColor * (pow(sunAmount, 900.0) * 1.4 + pow(sunAmount, 12.0) * 0.18);
-  outColor = vec4(sky, 1.0);
+  // Sun disc with a soft edge, a tight halo and a wide glow.
+  float disc = smoothstep(0.99945, 0.99975, sunAmount);
+  sky += u_sunColor * (disc * 1.3 + pow(sunAmount, 420.0) * 0.45 + pow(sunAmount, 12.0) * 0.14);
+  outColor = vec4(sky + dither(gl_FragCoord.xy), 1.0);
 }`;
 
 export const WEATHER_VERTEX = `#version 300 es
@@ -219,6 +289,7 @@ export class Renderer {
       "u_shadowMap",
       "u_shadowStrength",
       "u_shadowTexel",
+      "u_detail",
     ]);
     this.depthUniforms = uniforms(gl, this.depthProgram, ["u_lightViewProjection", "u_model"]);
     this.weatherAttributes = {
@@ -405,9 +476,10 @@ export class Renderer {
    * Starts a frame: clears, draws the sky and sets the shared uniforms.
    * @param {{viewProjection: Float32Array, inverseViewProjection: Float32Array, camera: number[],
    *          zenith: number[], horizon: number[], ground: number[], sun: number[], sunColor: number[], fog: number[],
-   *          shadowStrength?: number}} frame
+   *          shadowStrength?: number, detail?: number}} frame
+   *   `detail`: ground patches and grain, 0 (off) to 1; meshes that move turn it off with `setDetail(0)`.
    */
-  begin({ viewProjection, inverseViewProjection, camera, zenith, horizon, ground, sun, sunColor, fog, shadowStrength = 0.6 }) {
+  begin({ viewProjection, inverseViewProjection, camera, zenith, horizon, ground, sun, sunColor, fog, shadowStrength = 0.6, detail = 0 }) {
     const gl = this.gl;
     gl.clearColor(horizon[0], horizon[1], horizon[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -438,6 +510,7 @@ export class Renderer {
     gl.uniform1f(u.u_alpha, 1);
     gl.uniform1f(u.u_unlit, 0);
     gl.uniform1f(u.u_fogScale, 1);
+    gl.uniform1f(u.u_detail, detail);
     const shadow = this.shadow;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, shadow?.texture ?? null);
@@ -445,6 +518,11 @@ export class Renderer {
     gl.uniform1f(u.u_shadowStrength, shadow?.lightViewProjection ? shadowStrength : 0);
     gl.uniform1f(u.u_shadowTexel, shadow ? 1 / shadow.size : 0);
     gl.uniformMatrix4fv(u.u_lightViewProjection, false, shadow?.lightViewProjection ?? IDENTITY);
+  }
+
+  /** Ground detail (patches, grain) for the following draws: the world's chunks only, never riders or water. */
+  setDetail(detail) {
+    this.gl.uniform1f(this.uniforms.u_detail, detail);
   }
 
   /** Draws with partial self-illumination (signage that should read in shade). */

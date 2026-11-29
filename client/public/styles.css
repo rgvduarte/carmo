@@ -7527,3 +7527,299 @@ html.is-fullscreen .fullscreen-toggle .fs-exit {
     height: 84px;
   }
 }
+
+/* GOCARMO Ride: the in-ride metrics panel (js/view/metricsPanel.js), in the free-ride and
+   training layouts. Near-black, no blur (the 3D view behind it is drawn every frame); numbers
+   in Anton, slanted like the brand's titles; small labels in JetBrains Mono. Compact: the
+   zone bar and 3 s, weighted and average power; "More metrics" (I) adds the rest. */
+.metrics-panel {
+  display: none;
+  position: absolute;
+  top: 84px;
+  right: var(--gap);
+  width: 252px;
+  padding: 10px 12px 8px;
+  background: rgba(11, 11, 12, 0.86);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius);
+  color: var(--hud-text);
+  pointer-events: auto;
+}
+
+.ride[data-layout="cockpit"] .metrics-panel,
+.ride[data-layout="training"] .metrics-panel {
+  display: block;
+}
+
+/* Training: under its Skip / intensity / Stop row. */
+.ride[data-layout="training"] .metrics-panel {
+  top: 136px;
+}
+
+/* The training layout shows the block's target and time left big already: here only my average in it. */
+.ride[data-layout="training"] .mp-interval {
+  grid-template-columns: 1fr;
+}
+
+.ride[data-layout="training"] .mp-interval .mp-cell:not(:nth-child(2)) {
+  display: none;
+}
+
+body.working-out .metrics-panel,
+body.paddling .metrics-panel {
+  display: none;
+}
+
+.metrics-panel .mp-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hud-muted);
+  white-space: nowrap;
+}
+
+.mp-zone {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.mp-zone-name {
+  font-family: var(--num);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--gold);
+  display: inline-block;
+  transform: skewX(-8deg);
+}
+
+.mp-zone-share {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--hud-muted);
+  white-space: nowrap;
+}
+
+/* The bar: Z1–Z6 on 0–150 % of FTP, in the gold ramp of the workout chart; the needle is my power. */
+.mp-zonebar {
+  position: relative;
+  height: 8px;
+  margin: 7px 0 9px;
+}
+
+.mp-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  opacity: 0.4;
+}
+
+.mp-seg.z1 { background: #3a3a3d; border-radius: 4px 0 0 4px; }
+.mp-seg.z2 { background: #5c4a26; }
+.mp-seg.z3 { background: #8a6d33; }
+.mp-seg.z4 { background: #b8903f; }
+.mp-seg.z5 { background: #e6b450; }
+.mp-seg.z6 { background: #f2d08a; border-radius: 0 4px 4px 0; }
+
+.metrics-panel[data-zone="1"] .mp-seg.z1,
+.metrics-panel[data-zone="2"] .mp-seg.z2,
+.metrics-panel[data-zone="3"] .mp-seg.z3,
+.metrics-panel[data-zone="4"] .mp-seg.z4,
+.metrics-panel[data-zone="5"] .mp-seg.z5,
+.metrics-panel[data-zone="6"] .mp-seg.z6 {
+  opacity: 1;
+}
+
+.mp-needle {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--hud-text);
+  box-shadow: 0 0 0 1px rgba(11, 11, 12, 0.9);
+  transition: left 0.25s linear;
+}
+
+.mp-grid,
+.mp-interval {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px 10px;
+  margin: 0;
+}
+
+.mp-interval {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--glass-line);
+}
+
+.mp-cell {
+  min-width: 0;
+}
+
+.mp-cell[hidden],
+.mp-segment[hidden],
+.mp-interval[hidden] {
+  display: none;
+}
+
+.mp-value {
+  margin: 2px 0 0;
+  white-space: nowrap;
+}
+
+.mp-num {
+  display: inline-block;
+  font-family: var(--num);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1;
+  transform: skewX(-8deg);
+  transform-origin: left bottom;
+}
+
+.mp-unit {
+  margin-left: 4px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--hud-muted);
+}
+
+.mp-interval[data-state="on"] .mp-cell:nth-child(2) .mp-num {
+  color: var(--ok);
+}
+
+.mp-interval[data-state="off"] .mp-cell:nth-child(2) .mp-num {
+  color: var(--warn);
+}
+
+/* The climb or sprint I am in: name, metres left and a thin progress line. */
+.mp-segment {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  margin-top: 10px;
+}
+
+.mp-segment-left {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--hud-text);
+}
+
+.mp-track {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.mp-fill {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+
+/* Closed: only the first row of numbers. */
+.metrics-panel[data-open="false"] .mp-extra {
+  display: none;
+}
+
+.mp-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 0 0;
+  border: 0;
+  border-top: 1px solid var(--glass-line);
+  border-radius: 0;
+  background: none;
+  color: var(--hud-muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.mp-toggle:hover,
+.mp-toggle:focus-visible {
+  color: var(--gold);
+}
+
+.mp-key {
+  padding: 1px 5px;
+  border: 1px solid var(--glass-line);
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+/* Touch screens have no I key. */
+@media (pointer: coarse) {
+  .mp-key {
+    display: none;
+  }
+}
+
+/* Phones upright: bottom right above the grade and heart rate, the mirror of the route map. */
+@media (max-width: 760px) {
+  .metrics-panel {
+    top: auto;
+    bottom: 214px;
+    width: 200px;
+    padding: 8px 9px 6px;
+  }
+
+  /* Training: under its action row, clear of the targets and the chart below. */
+  .ride[data-layout="training"] .metrics-panel {
+    top: 184px;
+    bottom: auto;
+  }
+
+  .mp-grid,
+  .mp-interval {
+    gap: 6px 6px;
+  }
+
+  .mp-num {
+    font-size: 19px;
+  }
+
+  .mp-unit {
+    display: none;
+  }
+
+  .metrics-panel .mp-label {
+    font-size: 8.5px;
+    letter-spacing: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mp-zone-name {
+    font-size: 18px;
+  }
+
+  .mp-zone-share {
+    font-size: 10px;
+  }
+}
+
+/* Phones sideways: little height, top right under the buttons. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .metrics-panel {
+    top: 64px;
+    bottom: auto;
+  }
+}
