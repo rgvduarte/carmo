@@ -130,6 +130,8 @@ export default {
   "ride.morePower": "Mehr Leistung (↑)",
   "ride.elevationOfTheNext": "Höhenprofil der nächsten 2 km",
   "ride.mapOfTheRoute": "Karte der Strecke",
+  "ride.hideRouteMap": "Streckenkarte ausblenden",
+  "ride.showRouteMap": "Streckenkarte einblenden",
   "ride.elevationProfileOfThe": "Höhenprofil der Runde mit allen Fahrern",
   "ride.lowerIntensity": "Intensität senken",
   "ride.raiseIntensity": "Intensität erhöhen",

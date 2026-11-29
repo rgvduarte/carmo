@@ -77,6 +77,9 @@ services:
         value: "20"
       - key: OPENRADLR_TARGET_RIDERS
         value: "6"
+      # Two states a second. The client places them by the server's clock and
+      # moves riders evenly between them (docs/gocarmo-server-settings.md,
+      # "Is 2 Hz still smooth?"); 4 would double the traffic.
       - key: OPENRADLR_BROADCAST_HZ
         value: "2"
       # Bounds what a client that stopped reading can hold.  (new in GOCARMO Ride)

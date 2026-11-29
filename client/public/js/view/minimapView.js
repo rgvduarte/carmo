@@ -65,3 +65,76 @@ export function drawMinimap(canvas, { route, riders, myId, colors }) {
     }
   }
 }
+
+/**
+ * GOCARMO Ride: the route map on the ride screen (cockpit layout). The whole
+ * lap, north up as on the start screen's map, my rider in gold and everyone
+ * else on the route as small dots. Drawn a few times a second, not every
+ * frame: a dot moves less than a pixel in a frame.
+ */
+
+/** At most this many points of the lap are drawn; a 20 km lap has thousands. */
+export const ROUTE_MAP_POINTS = 400;
+/** Redraws per second. */
+export const ROUTE_MAP_HZ = 8;
+
+/** Every n-th node so that at most `max` remain, the last one always kept. */
+export function thinnedNodes(nodes, max = ROUTE_MAP_POINTS) {
+  if (nodes.length <= max) return nodes;
+  const step = Math.ceil(nodes.length / max);
+  const kept = nodes.filter((_, index) => index % step === 0);
+  if (kept.at(-1) !== nodes.at(-1)) kept.push(nodes.at(-1));
+  return kept;
+}
+
+/** Whether the route map is drawn at `nowS`, given when it was last drawn. */
+export function routeMapDue(lastS, nowS, hz = ROUTE_MAP_HZ) {
+  return lastS === null || nowS - lastS >= 1 / hz || nowS < lastS;
+}
+
+const outlines = new WeakMap();
+
+function outline(route, width, height, padding) {
+  const cached = outlines.get(route);
+  if (cached && cached.width === width && cached.height === height) return cached;
+  const project = minimapTransform(route.bounds, width, height, padding);
+  const points = thinnedNodes(route.nodes).map(project);
+  const entry = { width, height, project, points };
+  outlines.set(route, entry);
+  return entry;
+}
+
+export function drawRouteMap(canvas, { route, riders, myId, colors }) {
+  const { ctx, width, height } = prepareCanvas(canvas);
+  const { project, points } = outline(route, width, height, 10);
+
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  points.forEach((p, index) => (index === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = colors.text;
+  ctx.globalAlpha = 0.7;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  const start = project(route.positionAt(0));
+  ctx.fillStyle = colors.text;
+  ctx.fillRect(start.x - 1, start.y - 5, 2, 10);
+
+  for (const { rider, mine, label } of minimapDots(riders, myId)) {
+    const p = project(route.positionAt(rider.distance));
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, mine ? 5 : label ? 3.5 : 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = riderColor(rider, myId, colors);
+    ctx.fill();
+    if (mine) {
+      ctx.strokeStyle = "#0b0b0c";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+}

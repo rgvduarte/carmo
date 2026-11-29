@@ -132,6 +132,8 @@ export default {
   "ride.morePower": "Mais potência (↑)",
   "ride.elevationOfTheNext": "Altimetria dos próximos 2 km",
   "ride.mapOfTheRoute": "Mapa do percurso",
+  "ride.hideRouteMap": "Esconder o mapa do percurso",
+  "ride.showRouteMap": "Mostrar o mapa do percurso",
   "ride.elevationProfileOfThe": "Perfil de altimetria da volta, com todos os ciclistas",
   "ride.lowerIntensity": "Baixar a intensidade",
   "ride.raiseIntensity": "Subir a intensidade",

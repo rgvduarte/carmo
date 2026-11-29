@@ -244,6 +244,9 @@ pub enum ServerMessage {
         /// Seconds a rider lingers after their socket dies before being
         /// removed; `0` removes at once.
         grace_s: f64,
+        /// Simulation ticks per second, to turn `state.tick` into seconds.
+        /// (new in GOCARMO Ride)
+        tick_hz: u32,
     },
     /// The rider has sent 0 W for a long time. Answer with `stay` (if
     /// `can_stay`) or the ride ends in `leave_in_s` seconds with `afk_timeout`.
@@ -1441,9 +1444,11 @@ mod tests {
             auth_mode: "open".into(),
             route_id: "loop".into(),
             grace_s: 60.0,
+            tick_hz: 20,
         }
         .to_json();
         assert!(json.contains(r#""grace_s":60.0"#));
+        assert!(json.contains(r#""tick_hz":20"#));
     }
 
     #[test]

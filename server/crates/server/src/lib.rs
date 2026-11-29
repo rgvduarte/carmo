@@ -118,6 +118,9 @@ pub struct ServerInfo {
     pub privacy_url: Option<String>,
     /// Seconds a rider lingers after their socket dies before being removed.
     pub grace_s: f64,
+    /// Simulation ticks per second: `state.tick` divided by it is the server's
+    /// clock, which clients place snapshots in time by.  (new in GOCARMO Ride)
+    pub tick_hz: u32,
 }
 
 #[cfg(test)]

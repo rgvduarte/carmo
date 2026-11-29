@@ -18,6 +18,8 @@ export class GameConnection extends Emitter {
   physics = null;
   /** How long the server keeps a dropped rider, in seconds (from `welcome`). */
   graceS = 0;
+  /** Simulation ticks per second (`welcome.tick_hz`, 20 from a server that does not say). */
+  tickHz = 20;
 
   /** @param {{url: string, createSocket?: (url: string) => WebSocket}} options */
   constructor({ url, createSocket = (u) => new WebSocket(u) }) {
@@ -44,6 +46,7 @@ export class GameConnection extends Emitter {
           case "welcome":
             this.serverInfo = message;
             this.graceS = message.grace_s ?? 0;
+            this.tickHz = message.tick_hz > 0 ? message.tick_hz : 20;
             this.#send(ClientMessages.join(profile));
             break;
           case "joined":

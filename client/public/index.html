@@ -651,6 +651,13 @@
               <svg viewBox="0 0 64 64" focusable="false"><use href="#gc-symbol" /></svg>
               <span class="hud-brand">GOCARMO <span>Ride</span></span>
             </div>
+            <!-- GOCARMO Ride: the whole lap and where I am on it; the button hides and shows it. -->
+            <div class="route-map" id="route-map" data-open="true">
+              <canvas id="route-minimap" class="route-map-canvas glass" aria-label="Map of the route" data-i18n-attr="aria-label:ride.mapOfTheRoute"></canvas>
+              <button type="button" id="route-map-toggle" class="icon-button glass route-map-toggle" aria-pressed="true" aria-controls="route-minimap" aria-label="Hide the route map" title="Hide the route map" data-i18n-attr="aria-label:ride.hideRouteMap,title:ride.hideRouteMap">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" /><path d="M9 4v13.5M15 6.5V20" /></svg>
+              </button>
+            </div>
             <div class="upcoming">
               <span class="upcoming-label" data-m="next-marker" data-i18n="ride.roadAhead">Road ahead</span>
               <canvas id="upcoming" class="canvas-upcoming" aria-label="Elevation of the next 2 km" data-i18n-attr="aria-label:ride.elevationOfTheNext"></canvas>

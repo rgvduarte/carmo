@@ -265,6 +265,7 @@ pub fn build_with_stats(config: &Config) -> Result<(Router, DistanceStats), BoxE
         analytics: config.analytics.clone(),
         privacy_url: config.privacy_url.clone(),
         grace_s: config.grace_s,
+        tick_hz: config.tick_hz,
     });
 
     let strava = match &config.strava {

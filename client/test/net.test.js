@@ -197,3 +197,17 @@ test("physics is null when the server sends none", async () => {
   await joined;
   assert.equal(connection.physics, null);
 });
+
+test("the tick rate comes from welcome, 20 from a server that does not say", () => {
+  const first = connectionWithSocket();
+  first.connection.join({ name: "Anna", weightKg: 70 });
+  first.socket().open();
+  first.socket().receive({ type: "welcome", tick_hz: 30 });
+  assert.equal(first.connection.tickHz, 30);
+
+  const older = connectionWithSocket();
+  older.connection.join({ name: "Anna", weightKg: 70 });
+  older.socket().open();
+  older.socket().receive({ type: "welcome" });
+  assert.equal(older.connection.tickHz, 20);
+});

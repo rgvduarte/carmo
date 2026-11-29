@@ -405,6 +405,49 @@ at 4 Hz and 0.7 px at 2 Hz), so that 2 Hz is smooth rests on the replay. One
 look on a real graphics card before the pilot opens is still owed. Do not go
 below 2.
 
+**29.11.2026: it was not smooth on a real ride.** After an hour on a real
+trainer (MacBook Pro, Chrome) the owner reported the bike moving in jerks
+and the numbers stuttering. The replay above fed states at the exact times
+the server sent them. A real connection delivers them 20 to 150 ms late, a
+different amount each time (Wi-Fi, the platform's proxy, a free-plan
+server that waits for its CPU share), and the client timed each state from
+its arrival: a late state set every rider back by speed × delay, an early
+one forward, and the chase camera, fixed to my rider, carried that into the
+whole picture. At 2 Hz a state more than 0.1 s late also ran past the 0.6 s
+the client moved riders on, and they stopped. The speed in the HUD changed
+in steps, twice a second.
+
+The client now places a state by its `tick` (the server says `tick_hz` in
+`welcome`), see NOTICE.md, 29.11.2026. Measured on 180 s of real states
+from a local server with these settings, replayed at 60 frames per second
+with the old and the new client code, with arrival delays added as on
+Wi-Fi (20 ± 15 ms, 2 % of states 150 to 400 ms late, order kept), for my
+own rider:
+
+| | frame-to-frame change of speed on screen, p99 / max | frames more than 30 % off the rider's speed | steps back | steps of ≥ 0.5 km/h in the speed shown |
+|---|---|---|---|---|
+| 4 Hz, old | 2.5 / 21 m/s | 82 | 12 | 15 |
+| 2 Hz, old | 1.9 / 35 m/s | 349 | 20 | 53 |
+| 4 Hz, new | 0.45 / 2.3 m/s | 0 | 0 | 1 |
+| 2 Hz, new | 0.47 / 2.2 m/s | 0 | 0 | 1 |
+
+Without added delays both moved evenly (p99 0.12 m/s old, 0.07 m/s new
+at 2 Hz), but the old one showed 53 steps in the speed. In Chromium
+(simulated trainer, 120 s, the same delays added in the page, drawing switched off so the frame rate is 60) the old client had 87
+of 7,177 frames more than 30 % off, 3 steps back and 52 steps in the speed
+shown in 120 s; the new one none of each. Ten minutes of the new client
+showed no hitches that come back: the page's own work per frame was 1.5 ms
+(p50) and 2.4 to 3.0 ms (p99) from the third minute on. The
+server's timing was not the cause: with these settings and 20 riders under
+a CPU limit of 10 % (and of 3 %) of one core, states left every 500 ± 3 ms.
+120 GETs of /healthz on ride.gocarmo.com from a data centre took 139 ms
+(p50) to 157 ms (p99), and one 526 ms: late messages do happen on the
+real host.
+
+So 2 Hz stays: with the new client it is as even as 4 Hz, and 4 Hz would
+double the traffic (the table above). The traffic per rider-hour is
+unchanged, 34 to 38 MB.
+
 ### WebSocket compression
 
 Not available as a switch. The WebSocket library in `Cargo.lock`

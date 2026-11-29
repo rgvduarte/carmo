@@ -198,6 +198,7 @@ impl Session {
                     auth_mode: self.info.auth_mode.clone(),
                     route_id: self.info.route_id.clone(),
                     grace_s: self.info.grace_s,
+                    tick_hz: self.info.tick_hz,
                 })
             }
             (Phase::AwaitingHello, _) => Action::Reply(ServerMessage::error("hello_required", "send hello first")),
@@ -342,6 +343,7 @@ mod tests {
                 analytics: None,
                 privacy_url: None,
                 grace_s: 60.0,
+                tick_hz: 20,
             }),
             limits,
             0.0,
@@ -412,6 +414,7 @@ mod tests {
                     analytics: None,
                     privacy_url: None,
                     grace_s: 60.0,
+                    tick_hz: 20,
                 }),
                 ConnectionLimits::default(),
                 0.0,

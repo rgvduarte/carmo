@@ -59,7 +59,7 @@ import { classWorkout } from "./studio/classClock.js";
 import { StudioSession } from "./studio/studioSession.js";
 import { displayToKg, distanceUnit, formatDistance, formatDistanceWithUnit, formatDuration, formatElevation, formatGrade, formatLength, formatNumber, formatSpeed, formatWkg, kgToDisplay, setUnits, speedUnit, unitMetres, weightUnit } from "./util/format.js";
 import { themeColors } from "./view/canvas.js";
-import { drawMinimap } from "./view/minimapView.js";
+import { drawMinimap, drawRouteMap, routeMapDue } from "./view/minimapView.js";
 import {
   LAYOUT_LABELS,
   MetricBinder,
@@ -133,6 +133,8 @@ const TIME_KEY = "openride.time";
 const QUALITY_KEY = "openride.quality";
 const BIOME_KEY = "openride.biome";
 const LAYOUT_KEY = "openride.layout";
+/** Whether the route map shows on the ride screen ("off" hides it). (GOCARMO Ride) */
+const ROUTE_MAP_KEY = "gocarmo.routeMap";
 const ROUTE_KEY = "openride.route";
 const RIDE_MODE_KEY = "openride.rideMode";
 const STUDIO_CAMERA_KEY = "openradlr.studio-camera";
@@ -333,6 +335,8 @@ const app = {
   lastVehicleAt: 0,
   lastCaptainHintAt: 0,
   smoother: null,
+  /** When the route map was last drawn (ride/minimapView.js draws it a few times a second). */
+  routeMapDrawnAt: null,
   state: null,
   riderId: null,
   rideStartedAt: 0,
@@ -2068,7 +2072,9 @@ function wireConnection(connection) {
     for (const id of app.parkedSince.keys()) if (!message.riders.some((rider) => rider.id === id && rider.parked)) app.parkedSince.delete(id);
     for (const id of app.exerciseSince.keys()) if (!message.riders.some((rider) => rider.id === id)) app.exerciseSince.delete(id);
     // Riders of the map's other routes only show in 3D; panels and 2D views follow my route.
-    app.smoother.update(riders, now());
+    // Placed in time by the server's tick, not by when the state arrived (ride/smoothing.js).
+    app.smoother.clock.setTickHz(connection.tickHz);
+    app.smoother.update(riders, now(), message.tick);
     // Humans on other routes still go in the Riders drawer, under their route's name.
     const elsewhere = riders.filter((rider) => !rider.is_bot && !onMyRoute(rider));
     app.state = { ...message, riders: riders.filter(onMyRoute), elsewhere };
@@ -3671,6 +3677,22 @@ function initHud() {
   $("hud-intensity-up").addEventListener("click", () => adjustErg(+1));
   $("hud-intensity-down").addEventListener("click", () => adjustErg(-1));
   setLayoutChoice(readSetting(LAYOUT_KEY) ?? "auto", { remember: false });
+  setRouteMapOpen(readSetting(ROUTE_MAP_KEY) !== "off", { remember: false });
+  $("route-map-toggle").addEventListener("click", () => setRouteMapOpen($("route-map").dataset.open !== "true"));
+}
+
+/** Shows or hides the route map; the button stays, to bring it back. */
+function setRouteMapOpen(open, { remember = true } = {}) {
+  $("route-map").dataset.open = String(open);
+  $("route-minimap").hidden = !open;
+  const button = $("route-map-toggle");
+  const key = open ? "ride.hideRouteMap" : "ride.showRouteMap";
+  button.setAttribute("aria-pressed", String(open));
+  button.dataset.i18nAttr = `aria-label:${key},title:${key}`;
+  button.setAttribute("aria-label", t(key));
+  button.title = t(key);
+  app.routeMapDrawnAt = null;
+  if (remember) writeSetting(ROUTE_MAP_KEY, open ? "on" : "off");
 }
 
 /** The left drawer (riders and chat); the menu is a dialog, see toggleMenu. */
@@ -4683,6 +4705,10 @@ function frame() {
     drawMinimap($("minimap"), { route: app.route, riders, myId: app.riderId, colors });
   } else if (layout === "cockpit" && me) {
     drawUpcoming($("upcoming"), { route: app.route, distance: me.distance, ahead: 2000, colors });
+    if (!$("route-minimap").hidden && routeMapDue(app.routeMapDrawnAt, time)) {
+      app.routeMapDrawnAt = time;
+      drawRouteMap($("route-minimap"), { route: app.route, riders, myId: app.riderId, colors });
+    }
   } else if (layout === "race" && app.standing) {
     drawRaceTimeline($("race-timeline"), { standing: app.standing, myId: app.riderId, colors });
   }

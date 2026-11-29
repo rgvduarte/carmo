@@ -467,6 +467,37 @@ is described in `docs/gocarmo-server-settings.md`; in short:
   code is made in the browser by the vendored encoder below; nothing is
   fetched.
 
+### 29.11.2026 — even motion between states, a route map on the ride screen
+
+- **Riders placed by the server's clock** (`js/ride/smoothing.js`,
+  `js/net/connection.js`, `main.js`): between two states the client moves
+  every rider on with its speed. Upstream timed that from when a state
+  arrived, so a state that came 20 to 150 ms late (Wi-Fi, a busy free-plan
+  server) or early set the rider back or forward by speed × delay, and the
+  chase camera, fixed to my rider, made the whole picture jerk; at 2 states
+  a second a late state also ran past the 0.6 s the client moved riders on,
+  and they stopped. Now a state is timed by its `tick`, mapped to local time
+  by the earliest arrivals (`ServerClock`, which follows a changed delay at
+  1 to 3 % of the speed, without jumps); riders are moved on for up to two
+  state intervals and a quarter of a second; the speed between two states
+  changes as it did between the last two (the speed shown in the HUD too,
+  which moved in steps at 2 Hz); and a rider is moved by its shown speed
+  before the error is blended out, so it no longer trails its target by
+  speed / 6. Without `tick_hz` in `welcome` the client takes 20.
+- **`tick_hz` in `welcome`** (server `protocol.rs`, `session.rs`, `lib.rs`,
+  `app.rs`; `docs/protocol.md`): the simulation's ticks per second
+  (`OPENRADLR_TICK_HZ`), to turn `state.tick` into seconds. An added field;
+  upstream's clients ignore it.
+- **Route map on the ride screen** (`js/view/minimapView.js`, `main.js`,
+  `index.html`, `styles.css`, `js/i18n/`): in the cockpit layout (free
+  riding), the whole lap north up, my rider in gold, everyone else on my
+  route as small dots, the start as a bar; upstream's map stays in the
+  broadcast layout. On the left under the route card on large screens, at
+  the top left under the action buttons on phones, clear of the power,
+  speed and grade. A button on it hides and shows it, remembered in
+  `localStorage` (key `gocarmo.routeMap`). Drawn 8 times a second from at
+  most 400 points of the lap.
+
 ## Third-party material added by this fork
 
 - **Fonts** in `client/public/fonts/`: Anton (© The Anton Project Authors),

@@ -130,6 +130,8 @@ export default {
   "ride.morePower": "More power (↑)",
   "ride.elevationOfTheNext": "Elevation of the next 2 km",
   "ride.mapOfTheRoute": "Map of the route",
+  "ride.hideRouteMap": "Hide the route map",
+  "ride.showRouteMap": "Show the route map",
   "ride.elevationProfileOfThe": "Elevation profile of the lap with all riders",
   "ride.lowerIntensity": "Lower intensity",
   "ride.raiseIntensity": "Raise intensity",
