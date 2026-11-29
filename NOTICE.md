@@ -497,7 +497,7 @@ is described in `docs/gocarmo-server-settings.md`; in short:
   speed and grade. A button on it hides and shows it, remembered in
   `localStorage` (key `gocarmo.routeMap`). Drawn 8 times a second from at
   most 400 points of the lap. On a route drawn from others' map data
-  (Lanzarote Lava 180) the map shows «© OpenStreetMap» in its corner.
+  (Lanzarote Lava 180) the map shows «© OpenStreetMap» in its corner. On wider screens the ride notices move below the map while it is open.
 
 ### 29.11.2026 — a clearer look for the 3D world, a metrics panel on the ride screen
 

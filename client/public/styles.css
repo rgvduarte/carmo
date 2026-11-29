@@ -7823,3 +7823,10 @@ body.paddling .metrics-panel {
     bottom: auto;
   }
 }
+
+/* GOCARMO Ride: on wider screens the route map sits where the notices start; they move below it while it is open. */
+@media (min-width: 761px) {
+  .ride[data-layout="cockpit"]:has(.route-map[data-open="true"]) .hud-ticker {
+    top: 290px;
+  }
+}
