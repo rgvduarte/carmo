@@ -1054,4 +1054,11 @@ export default {
   "metrics.less": "Fewer metrics",
   "metrics.moreTitle": "More metrics (I)",
   "metrics.lessTitle": "Fewer metrics (I)",
+  // GOCARMO Ride: W Lock on the ride HUD (js/view/wattLock.js); "W Lock" is the brand label in every language.
+  "ride.wLock": "W Lock",
+  "ride.wLockAria": "Lock power",
+  "ride.wLockDown": "Lower target",
+  "ride.wLockUp": "Raise target",
+  "ride.wLockTitle": "W Lock (K): the trainer holds this power",
+  "drawer.wLockHint": "K W Lock",
 };

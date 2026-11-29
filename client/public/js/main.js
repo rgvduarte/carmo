@@ -122,6 +122,8 @@ import { APP_NAME, withServer } from "./brand.js";
 // GOCARMO Ride: the in-ride metrics panel.
 import { RideMetrics } from "./ride/rideMetrics.js";
 import { createMetricsPanel, metricsModel } from "./view/metricsPanel.js";
+// GOCARMO Ride: W Lock, the manual ERG on the ride HUD.
+import { createWattLock } from "./view/wattLock.js";
 
 // Inside the OpenRadlr app: native Bluetooth, wake lock and file saving (docs/app.md).
 const nativeApp = installNativeApp();
@@ -2254,6 +2256,10 @@ function startRoad({ simulated, setSimPower }) {
     toggleMenu: () => toggleMenu(),
     takePhoto: () => takePhoto(),
     toggleMetrics: () => app.metricsPanel?.toggle(),
+    // GOCARMO Ride: the same switch as the HUD's W Lock button (only where that button shows).
+    toggleWattLock: () => {
+      if (!app.studio && !$("w-lock").hidden) $("w-lock-toggle").click();
+    },
     // A finished ride's recorder stays as it was.
     togglePause: () => app.finished || performPause(app.pause?.toggle(now()) ?? [], now()),
     closePanels: () => closeTopPanel(),
@@ -4086,6 +4092,11 @@ function initTraining({ simulated, setSimPower }) {
 
   $("mode-sim").addEventListener("click", () => training.setMode("sim"));
   $("mode-erg").addEventListener("click", () => training.setMode("erg"));
+  // GOCARMO Ride: W Lock on the HUD drives the same mode and target as these buttons.
+  app.wattLock = createWattLock(
+    { root: $("w-lock"), toggle: $("w-lock-toggle"), down: $("w-lock-down"), up: $("w-lock-up"), value: $("w-lock-value") },
+    { training, isTesting: () => Boolean(app.ftpTest) && app.ftpTest.state !== "idle" },
+  );
   for (const [id, direction] of [
     ["erg-up", +1],
     ["erg-down", -1],
@@ -4240,6 +4251,9 @@ function renderTraining({ simulated }) {
   $("erg-target").textContent = `${training.ergTarget} W`;
   $("intensity-value").textContent = `${Math.round(training.intensity * 100)} %`;
   $("erg-hint").hidden = !erg;
+  // GOCARMO Ride: the HUD's W Lock, and its key in the list when it can be used.
+  const lock = app.wattLock?.render();
+  $("w-lock-hint").hidden = !lock || lock.hidden || lock.disabled;
   $("power-hint").hidden = !simulated || erg;
   $("sim-panel").hidden = !simulated || erg;
   $("sim-stepper").hidden = !simulated || erg;

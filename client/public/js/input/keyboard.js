@@ -28,6 +28,8 @@ export const KEY_BINDINGS = Object.freeze({
   KeyP: "takePhoto",
   // GOCARMO Ride: opens and closes the in-ride metrics panel.
   KeyI: "toggleMetrics",
+  // GOCARMO Ride: W Lock, the manual ERG target on and off (K: L is the layout).
+  KeyK: "toggleWattLock",
   Space: "togglePause",
   Escape: "closePanels",
 });

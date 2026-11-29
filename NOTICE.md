@@ -556,6 +556,31 @@ is described in `docs/gocarmo-server-settings.md`; in short:
   weighted power) and `metricsPanel.test.js` (the panel on a fake DOM, the I
   key, the remembered state).
 
+### 29.11.2026 — W Lock on the ride screen
+
+- **W Lock** (new `js/view/wattLock.js`; `js/ride/trainingControl.js`,
+  `main.js`, `index.html`, `styles.css`, `js/input/keyboard.js`,
+  `js/i18n/`): the manual ERG of Menu › Training, on the ride screen in the
+  free-ride and training layouts. A "W Lock" button switches between the
+  road (off) and ERG at the shown target (on, target in gold); − and + move
+  the target by 5 W within 50 to 1000 W, and holding one repeats (after
+  0.4 s, every 0.09 s). The button, the menu's Road/ERG buttons and ↑/↓
+  all change the same `TrainingControl` state, so they always agree; the
+  new `stepErgTarget` (also used by `adjust`) lets − and + set the target
+  before locking. New key K (action `toggleWattLock`; L stays the layout),
+  listed under the menu's keys when the lock can be used. Hidden while a
+  workout or the FTP ramp drives the target, in the studio and with phone
+  paddles; disabled, with the menu's reason, when the trainer can't hold a
+  target power. The simulated trainer holds the target, so the lock works
+  with it. Placed bottom right on large screens (above the band in the
+  training layout, above the gear tile when shown) and as a column on the
+  left edge on upright phones, the mirror of the simulator's power stepper.
+  Labels in English, German and Portuguese (`ride.wLock*`,
+  `drawer.wLockHint`; "W Lock" is the label in all three).
+- **Tests**: new `wattLock.test.js` (the control on a fake DOM: the mode
+  the menu shows, the limits, holding, the K key, hidden in workouts and
+  the ramp, disabled without control).
+
 ## Third-party material added by this fork
 
 - **Fonts** in `client/public/fonts/`: Anton (© The Anton Project Authors),

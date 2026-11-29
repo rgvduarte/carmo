@@ -7830,3 +7830,186 @@ body.paddling .metrics-panel {
     top: 290px;
   }
 }
+
+/* GOCARMO Ride: W Lock (js/view/wattLock.js), the menu's manual ERG on the ride screen, in the
+   free-ride and training layouts. Near-black like the metrics panel; the label in JetBrains
+   Mono capitals, the target in Anton, slanted; gold when the trainer holds it. */
+.w-lock {
+  display: none;
+  position: absolute;
+  right: var(--gap);
+  bottom: var(--gap);
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(11, 11, 12, 0.86);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius);
+  color: var(--hud-text);
+  pointer-events: auto;
+  /* Over the cockpit's scrim, which comes later in the page. */
+  z-index: 1;
+}
+
+.ride[data-layout="cockpit"] .w-lock,
+.ride[data-layout="training"] .w-lock {
+  display: flex;
+}
+
+body.working-out .w-lock,
+body.paddling .w-lock {
+  display: none;
+}
+
+.w-lock button {
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--hud-text);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.w-lock-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.w-lock-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Open padlock while the road decides. */
+.w-lock-shackle {
+  transform: translate(5px, -2px);
+}
+
+.w-lock[data-on="true"] .w-lock-shackle {
+  transform: none;
+}
+
+.w-lock[data-on="true"] .w-lock-toggle {
+  background: var(--gold);
+  color: var(--ink-dark);
+}
+
+.w-lock-step {
+  width: 40px;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.w-lock button:active:not(:disabled) {
+  background: rgba(230, 180, 80, 0.45);
+}
+
+.w-lock button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.w-lock-value {
+  min-width: 74px;
+  text-align: center;
+  font-family: var(--num);
+  font-size: 26px;
+  line-height: 1;
+  white-space: nowrap;
+  display: inline-block;
+  transform: skewX(-8deg);
+  color: var(--hud-text);
+  opacity: 0.7;
+}
+
+.w-lock[data-on="true"] .w-lock-value {
+  color: var(--gold);
+  opacity: 1;
+}
+
+/* The trainer can't hold a target: the reason is the toggle's title, as in the menu. */
+.w-lock[data-disabled="true"] .w-lock-toggle:disabled {
+  opacity: 0.55;
+}
+
+/* Above the gear tile when virtual shifting shows it (it hides while ERG holds the power). */
+@media (min-width: 761px), (orientation: landscape) {
+  .ride[data-layout="cockpit"] .hud:has(#hud-gear-tile:not([hidden])) .w-lock {
+    bottom: calc(var(--gap) + 84px);
+  }
+}
+
+/* Training: on the world, just above the band. */
+.ride[data-layout="training"] .w-lock {
+  bottom: calc(var(--band-height) + var(--gap));
+}
+
+/* Upright phones: a column on the left edge, the mirror of the simulator stepper on the right
+   (same height, above the left lane button): the lock, then +, the target and −. */
+@media (max-width: 760px) and (orientation: portrait) {
+  .ride[data-layout] .w-lock {
+    flex-direction: column;
+    left: var(--gap);
+    right: auto;
+    top: auto;
+    bottom: calc(48% + 12px);
+    width: 64px;
+    gap: 4px;
+  }
+
+  .w-lock-toggle {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    height: 48px;
+    padding: 0;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+
+  .w-lock-step {
+    width: 100%;
+  }
+
+  #w-lock-up {
+    order: 1;
+  }
+
+  .w-lock-value {
+    order: 2;
+    min-width: 0;
+    font-size: 19px;
+    padding: 2px 0;
+  }
+
+  #w-lock-down {
+    order: 3;
+  }
+}
+
+/* Short upright phones: under the top rows, like the stepper. */
+@media (max-width: 760px) and (max-height: 700px) and (orientation: portrait) {
+  .ride[data-layout] .w-lock {
+    top: calc(var(--top-stack) + var(--hud-row-gap));
+    bottom: auto;
+  }
+}

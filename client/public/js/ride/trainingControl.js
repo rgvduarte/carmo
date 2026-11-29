@@ -73,8 +73,20 @@ export class TrainingControl extends Emitter {
       const next = this.intensity + direction * INTENSITY_LIMITS.step;
       this.intensity = Math.round(Math.min(INTENSITY_LIMITS.max, Math.max(INTENSITY_LIMITS.min, next)) * 100) / 100;
     } else {
-      this.ergTarget = Math.min(ERG_LIMITS.max, Math.max(ERG_LIMITS.min, this.ergTarget + direction * ERG_LIMITS.step));
+      return this.stepErgTarget(direction);
     }
+    this.emit("change");
+    return true;
+  }
+
+  /**
+   * GOCARMO Ride: the manual ERG target by one step, within ERG_LIMITS, also
+   * while the road decides (the HUD's W Lock sets it before locking). Not
+   * while a workout or the FTP ramp drives the target.
+   */
+  stepErgTarget(direction) {
+    if (this.#locked || this.player) return false;
+    this.ergTarget = Math.min(ERG_LIMITS.max, Math.max(ERG_LIMITS.min, this.ergTarget + direction * ERG_LIMITS.step));
     this.emit("change");
     return true;
   }

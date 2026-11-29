@@ -109,6 +109,7 @@
     <link rel="modulepreload" href="js/view/vehicleView.js" />
     <link rel="modulepreload" href="js/view/viewControls.js" />
     <link rel="modulepreload" href="js/view/viewPopover.js" />
+    <link rel="modulepreload" href="js/view/wattLock.js" />
     <link rel="modulepreload" href="js/view/workoutCards.js" />
     <link rel="modulepreload" href="js/view/workoutStudioView.js" />
     <link rel="modulepreload" href="js/view/workoutView.js" />
@@ -630,6 +631,17 @@
             <button type="button" id="sim-up" aria-label="More power (↑)" data-i18n-attr="aria-label:ride.morePower">+</button>
           </div>
 
+          <!-- GOCARMO Ride: W Lock, the menu's manual ERG on the ride screen (js/view/wattLock.js). -->
+          <div class="w-lock route-only" id="w-lock" role="group" aria-label="W Lock" data-i18n-attr="aria-label:ride.wLock" data-on="false" hidden>
+            <button type="button" id="w-lock-toggle" class="w-lock-toggle" aria-pressed="false" aria-label="Lock power" data-i18n-attr="aria-label:ride.wLockAria">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path class="w-lock-shackle" d="M8 11V7.5a4 4 0 0 1 8 0V11" /></svg>
+              <span class="w-lock-label" data-i18n="ride.wLock">W Lock</span>
+            </button>
+            <button type="button" id="w-lock-down" class="w-lock-step" aria-label="Lower target" data-i18n-attr="aria-label:ride.wLockDown">−</button>
+            <output id="w-lock-value" class="w-lock-value" aria-live="off">150 W</output>
+            <button type="button" id="w-lock-up" class="w-lock-step" aria-label="Raise target" data-i18n-attr="aria-label:ride.wLockUp">+</button>
+          </div>
+
           <!-- A · Cockpit -->
           <div class="layout layout-cockpit">
             <div class="cluster">
@@ -990,6 +1002,7 @@
                       <span id="shift-hint" hidden> · <span data-i18n="drawer.shiftHint">E/Q or +/− shift</span></span>
                       <span id="power-hint" hidden> · <span data-i18n="drawer.powerHint">↑/↓ simulated power</span></span>
                       <span id="erg-hint" hidden> · <span data-i18n="drawer.ergHint">↑/↓ ERG target</span></span>
+                      <span id="w-lock-hint" hidden> · <span data-i18n="drawer.wLockHint">K W Lock</span></span>
                     </p>
                   </div>
                   <div class="panel">
