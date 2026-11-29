@@ -4707,7 +4707,7 @@ function frame() {
     drawUpcoming($("upcoming"), { route: app.route, distance: me.distance, ahead: 2000, colors });
     if (!$("route-minimap").hidden && routeMapDue(app.routeMapDrawnAt, time)) {
       app.routeMapDrawnAt = time;
-      drawRouteMap($("route-minimap"), { route: app.route, riders, myId: app.riderId, colors });
+      drawRouteMap($("route-minimap"), { route: app.route, riders, myId: app.riderId, colors, credit: routeDataCredit(app.route?.id) ? "© OpenStreetMap" : null });
     }
   } else if (layout === "race" && app.standing) {
     drawRaceTimeline($("race-timeline"), { standing: app.standing, myId: app.riderId, colors });

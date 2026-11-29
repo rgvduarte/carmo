@@ -104,7 +104,7 @@ function outline(route, width, height, padding) {
   return entry;
 }
 
-export function drawRouteMap(canvas, { route, riders, myId, colors }) {
+export function drawRouteMap(canvas, { route, riders, myId, colors, credit = null }) {
   const { ctx, width, height } = prepareCanvas(canvas);
   const { project, points } = outline(route, width, height, 10);
 
@@ -136,5 +136,14 @@ export function drawRouteMap(canvas, { route, riders, myId, colors }) {
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
+  }
+  // GOCARMO Ride: a route drawn from others' map data carries their notice next to the map (ODbL 4.3).
+  if (credit) {
+    ctx.font = "8px Inter, sans-serif";
+    ctx.textBaseline = "bottom";
+    ctx.fillStyle = colors.text;
+    ctx.globalAlpha = 0.75;
+    ctx.fillText(credit, 6, height - 4);
+    ctx.globalAlpha = 1;
   }
 }

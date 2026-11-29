@@ -485,7 +485,7 @@ is described in `docs/gocarmo-server-settings.md`; in short:
   before the error is blended out, so it no longer trails its target by
   speed / 6. Without `tick_hz` in `welcome` the client takes 20.
 - **`tick_hz` in `welcome`** (server `protocol.rs`, `session.rs`, `lib.rs`,
-  `app.rs`; `docs/protocol.md`): the simulation's ticks per second
+  `app.rs`; documented in `docs/gocarmo-server-settings.md`): the simulation's ticks per second
   (`OPENRADLR_TICK_HZ`), to turn `state.tick` into seconds. An added field;
   upstream's clients ignore it.
 - **Route map on the ride screen** (`js/view/minimapView.js`, `main.js`,
@@ -496,7 +496,8 @@ is described in `docs/gocarmo-server-settings.md`; in short:
   the top left under the action buttons on phones, clear of the power,
   speed and grade. A button on it hides and shows it, remembered in
   `localStorage` (key `gocarmo.routeMap`). Drawn 8 times a second from at
-  most 400 points of the lap.
+  most 400 points of the lap. On a route drawn from others' map data
+  (Lanzarote Lava 180) the map shows «© OpenStreetMap» in its corner.
 
 ## Third-party material added by this fork
 

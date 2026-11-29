@@ -43,6 +43,10 @@ also holds for `OPENRADLR_ALLOWED_ORIGINS`, where upstream accepted anything
 - **Clients that stop reading** are closed after 20 s without progress and can
   no longer fill the server's memory. See "Stalled clients".
 - **`/internal/metrics`** is no longer open to everyone. See "Metrics".
+- **`welcome` carries `tick_hz`** (`OPENRADLR_TICK_HZ`), the simulation's ticks
+  per second, so the client can turn `state.tick` into seconds. It is an added
+  field: older clients ignore it, and the client assumes 20 without it. The
+  original's `docs/protocol.md` is kept unchanged.
 - **Strava**: a login whose tokens Strava refuses answers `not_connected`
   instead of "try again". See "Strava".
 - **Identity**: the server no longer calls itself OpenRadlr to Strava or to an
