@@ -8013,3 +8013,92 @@ body.paddling .w-lock {
     bottom: auto;
   }
 }
+
+/* GOCARMO Ride: physical tilt (start screen and ride menu). */
+.tilt-panel {
+  margin-top: 12px;
+}
+
+#tilt-panel {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.tilt-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 8px 0;
+}
+
+.tilt-now-label output,
+.tilt-value {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tilt-heading {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tilt-max {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.tilt-note {
+  color: var(--warn);
+}
+
+/* Level now: big and plain, easy to hit while riding. */
+button.tilt-level {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin: 8px 0;
+  font-size: 17px;
+  font-weight: 700;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 2px solid var(--text);
+  color: var(--text);
+}
+
+button.tilt-level:disabled {
+  opacity: 0.5;
+}
+
+.tilt-test {
+  margin-top: 8px;
+}
+
+.tilt-test summary {
+  cursor: pointer;
+}
+
+.tilt-test-ask {
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--warn);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.tilt-test-ask p {
+  margin: 0 0 8px;
+}
+
+.tilt-test-ask button + button {
+  margin-left: 8px;
+}
+
+.tilt-test-log {
+  margin: 8px 0;
+}

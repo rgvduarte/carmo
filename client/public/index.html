@@ -23,6 +23,7 @@
     <link rel="modulepreload" href="js/ble/controllers.js" />
     <link rel="modulepreload" href="js/ble/deviceLog.js" />
     <link rel="modulepreload" href="js/ble/devices.js" />
+    <link rel="modulepreload" href="js/ble/incline.js" />
     <link rel="modulepreload" href="js/ble/knownDevices.js" />
     <link rel="modulepreload" href="js/brand.js" />
     <link rel="modulepreload" href="js/build.js" />
@@ -106,6 +107,7 @@
     <link rel="modulepreload" href="js/view/splitsView.js" />
     <link rel="modulepreload" href="js/view/startMenu.js" />
     <link rel="modulepreload" href="js/view/stravaUploadView.js" />
+    <link rel="modulepreload" href="js/view/tiltPanel.js" />
     <link rel="modulepreload" href="js/view/vehicleView.js" />
     <link rel="modulepreload" href="js/view/viewControls.js" />
     <link rel="modulepreload" href="js/view/viewPopover.js" />
@@ -356,6 +358,37 @@
                   <input id="cog" type="number" min="10" max="36" step="1" inputmode="numeric" aria-label="Rear cog teeth" data-i18n-attr="aria-label:start.rearCogTeeth" />
                   <span class="gear-line-label" data-i18n="start.teeth">teeth</span>
                   <p class="field-hint" data-i18n="start.shiftWith">Shift with +/− on a Zwift Click, E/Q or the buttons on screen.</p>
+                </div>
+                <!-- GOCARMO Ride: physical tilt, only for a bike that can lean (view/tiltPanel.js) -->
+                <div id="tilt-panel" class="tilt-panel" hidden>
+                  <label class="check"><input id="tilt-enabled" type="checkbox" /> <span data-i18n="tilt.title">Physical tilt</span></label>
+                  <p class="field-hint" data-i18n="tilt.hint">The bike leans with the road's gradient, a little ahead of you. Climb feel still sets only the resistance.</p>
+                  <div class="tilt-line">
+                    <span class="tilt-now-label"><span data-i18n="tilt.now">Bike now</span> <output id="tilt-now">0,0 %</output> <span id="tilt-heading" class="tilt-heading"></span></span>
+                    <label class="tilt-max"><span data-i18n="tilt.max">Steepest</span>
+                      <select id="tilt-max" aria-label="Steepest tilt, up or down" data-i18n-attr="aria-label:tilt.maxLabel">
+                        <option value="5">5 %</option>
+                        <option value="10">10 %</option>
+                        <option value="15">15 %</option>
+                        <option value="20">20 %</option>
+                      </select>
+                    </label>
+                  </div>
+                  <p id="tilt-note" class="field-hint tilt-note" role="status" hidden></p>
+                  <button type="button" id="tilt-level" class="tilt-level" data-i18n="tilt.level">Level</button>
+                  <details id="tilt-test" class="tilt-test">
+                    <summary data-i18n="tilt.test.title">Test tilt</summary>
+                    <p class="field-hint" data-i18n="tilt.test.hint">Seated, with the space in front of the bike clear: the bike goes to 0 %, then +3 %, then back to 0 %, each step after you agree. Every command and answer goes into the device report.</p>
+                    <button type="button" id="tilt-test-start" class="secondary" data-i18n="tilt.test.start">Start the test</button>
+                    <div id="tilt-test-ask" class="tilt-test-ask" role="alertdialog" aria-labelledby="tilt-test-question" hidden>
+                      <p id="tilt-test-question"></p>
+                      <button type="button" id="tilt-test-yes" class="primary-small"></button>
+                      <button type="button" id="tilt-test-no" class="secondary small"></button>
+                    </div>
+                    <p id="tilt-test-status" class="field-hint" aria-live="polite"></p>
+                    <pre id="tilt-test-log" class="diagnostics-log tilt-test-log" hidden></pre>
+                    <button type="button" id="tilt-copy" class="secondary" data-i18n="diagnostics.copy">Copy report</button>
+                  </details>
                 </div>
               </div>
               <div class="mode-panel trainer-only" data-for="paddles" hidden>
@@ -994,6 +1027,13 @@
                   <div class="panel">
                     <h2><span data-i18n="drawer.trainer">Trainer</span> <span id="trainer-packets" class="muted-count"></span></h2>
                     <button type="button" id="ride-copy-diagnostics" class="secondary" data-i18n="drawer.copyDiagnostics">Copy diagnostics</button>
+                  </div>
+                  <!-- GOCARMO Ride: physical tilt in the ride (view/tiltPanel.js) -->
+                  <div id="ride-tilt-panel" class="panel tilt-panel" hidden>
+                    <h2><span data-i18n="tilt.title">Physical tilt</span> <output id="ride-tilt-now" class="tilt-value">0,0 %</output></h2>
+                    <label class="check"><input id="ride-tilt-enabled" type="checkbox" /> <span data-i18n="tilt.follow">Follow the road</span></label>
+                    <p id="ride-tilt-note" class="hint tilt-note" role="status" hidden></p>
+                    <button type="button" id="ride-tilt-level" class="tilt-level" data-i18n="tilt.level">Level</button>
                   </div>
                   <div class="panel keys-panel">
                     <h2 data-i18n="drawer.keys">Keys</h2>

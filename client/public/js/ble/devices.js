@@ -31,6 +31,9 @@ import { Reconnector } from "./reconnector.js";
 import { HEART_RATE_MEASUREMENT, HEART_RATE_SERVICE, parseHeartRate } from "./heartRate.js";
 import { t } from "../i18n/i18n.js";
 import { FIRST_CONNECT_ATTEMPTS, connectGatt } from "./gattConnect.js";
+// GOCARMO Ride: physical tilt for bikes that lean to the road (incline.js).
+import { INCLINE_CONTROL_POINT, INCLINE_SERVICE, InclineOp, TILT_LIMITS, clampTilt, encodeInclineQuery, encodeSetTilt, parseInclineMessage } from "./incline.js";
+import { toHex } from "./deviceLog.js";
 
 /** How often a trainer that refused control is asked again (another app may have let go). */
 export const CONTROL_RETRY_MS = 10_000;
@@ -72,6 +75,16 @@ export class SmartTrainer extends Emitter {
   #controlRefused = false;
   #lastControlAttempt = -Infinity;
   #timers;
+  /** GOCARMO Ride: the incline control point, if the device can tilt; its writes queue behind resistance. */
+  #incline = null;
+  #inclineQueue = [];
+  /**
+   * GOCARMO Ride: what the device says about its tilt. `mode`: unknown,
+   * unlocked, locked (only its own buttons tilt it) or unavailable;
+   * `permission`: false when the browser did not grant the service (the
+   * trainer was reconnected without the chooser since before tilt existed).
+   */
+  tilt = { mode: "unknown", limits: null, current: null, target: null, permission: true };
   connected = false;
 
   /**
@@ -111,6 +124,11 @@ export class SmartTrainer extends Emitter {
     return this.#controlPoint !== null && this.#controlled;
   }
 
+  /** GOCARMO Ride: the device has an incline control point and did not say it cannot tilt. */
+  get canTilt() {
+    return this.#incline !== null && this.tilt.mode !== "unavailable";
+  }
+
   /**
    * It could follow the road but refused control, usually because another app
    * (Zwift, the trainer's own app) holds it. Unlike a power-only trainer, this
@@ -129,7 +147,8 @@ export class SmartTrainer extends Emitter {
   static async connect(bluetooth = globalThis.navigator.bluetooth, { names, ...options } = {}) {
     const device = await bluetooth.requestDevice({
       filters: names?.length ? names.map((name) => ({ name })) : [{ services: [FTMS_SERVICE] }, { services: [CYCLING_POWER_SERVICE] }],
-      optionalServices: [FTMS_SERVICE, CYCLING_POWER_SERVICE],
+      // GOCARMO Ride: the incline service must be asked for here, or the browser keeps it closed.
+      optionalServices: [FTMS_SERVICE, CYCLING_POWER_SERVICE, INCLINE_SERVICE],
     });
     options.log?.info(`Selected "${device.name ?? "unnamed"}"`);
     return SmartTrainer.open(device, options);
@@ -188,7 +207,100 @@ export class SmartTrainer extends Emitter {
     this.#controlPoint = controlPoint || null;
     if (controlPoint) await this.#takeControl();
     else log?.info("No FTMS control point: resistance will not follow the road");
+    await this.#openIncline(server);
     this.connected = true;
+  }
+
+  /** GOCARMO Ride: finds the incline control point, if any; notifications first, the device wants them. */
+  async #openIncline(server) {
+    const log = this.log;
+    const had = this.canTilt;
+    this.#incline = null;
+    // Tilts from before a drop are stale: the controller sends again (resync).
+    this.#inclineQueue.splice(0).forEach((entry) => entry.resolve());
+    let service = null;
+    try {
+      service = await server.getPrimaryService(INCLINE_SERVICE);
+      log?.info("Service Incline found");
+      this.tilt.permission = true;
+    } catch (error) {
+      if (error?.name === "SecurityError") {
+        this.tilt.permission = false;
+        log?.info("Service Incline not allowed by the browser: connect the trainer with the chooser once to allow tilt");
+      } else log?.info(`Service Incline not available (${error?.name ?? error?.message})`);
+    }
+    const characteristic = service && (await optionalCharacteristic(service, INCLINE_CONTROL_POINT, "Incline control point", log)); // i18n-ok
+    if (characteristic) {
+      characteristic.addEventListener("characteristicvaluechanged", this.#onInclineMessage);
+      if (await subscribe(characteristic, "Incline control point", log)) { // i18n-ok
+        this.#incline = characteristic;
+        log?.info(`Incline control point writes ${characteristic.properties?.write ? "with" : "without"} response`);
+        // Mode and limits come back as notifications; failing to ask is no reason to fail the connect.
+        await this.queryIncline().catch((error) => log?.error(`Incline query failed: ${error.message}`));
+      }
+    }
+    if (had !== this.canTilt || this.canTilt) this.emit("tilt", this.tilt);
+  }
+
+  /** GOCARMO Ride: asks the device for its tilt mode, limits and current tilt (answers are notifications). */
+  queryIncline() {
+    if (!this.#incline) return Promise.resolve();
+    return Promise.all([InclineOp.GET_MODE, InclineOp.GET_LIMITS, InclineOp.GET_CURRENT].map((op) => this.#queueIncline(encodeInclineQuery(op))));
+  }
+
+  /**
+   * GOCARMO Ride: tilts the bike to this gradient (clamped to the device's
+   * range). Only the latest waiting tilt is written; no-op without tilt.
+   */
+  setTilt(gradePercent) {
+    if (!this.#incline || !this.connected) return Promise.resolve();
+    const grade = clampTilt(gradePercent, { limits: this.tilt.limits ?? TILT_LIMITS, max: Infinity });
+    return this.#queueIncline(encodeSetTilt(grade), { replace: true });
+  }
+
+  #onInclineMessage = (event) => {
+    const view = event.target.value;
+    const parsed = parseInclineMessage(view);
+    this.log?.info(`Incline ← ${toHex(view)} ${JSON.stringify(parsed)}`);
+    const tilt = this.tilt;
+    if (parsed.mode) tilt.mode = parsed.mode;
+    if (parsed.limits) tilt.limits = parsed.limits;
+    if (parsed.kind === "event" && parsed.event === 0x32) tilt.target = parsed.tilt;
+    if (Number.isFinite(parsed.tilt) && !(parsed.kind === "event" && parsed.event === 0x32)) tilt.current = parsed.tilt;
+    // No tilt behind this service (a trainer without a bike that leans): hide the setting.
+    if (parsed.kind === "response" && parsed.op === InclineOp.SET_TARGET && parsed.result === 2) tilt.mode = "unavailable";
+    if (parsed.kind === "response" && !parsed.success) this.log?.error(`Incline: 0x${parsed.op.toString(16)} answered with result ${parsed.result}`);
+    this.emit("tilt", tilt);
+  };
+
+  /** Queues an incline write behind any resistance command; `replace` drops a tilt still waiting. */
+  #queueIncline(bytes, { replace = false } = {}) {
+    return new Promise((resolve, reject) => {
+      if (replace) {
+        this.#inclineQueue = this.#inclineQueue.filter((entry) => {
+          if (entry.bytes[0] !== bytes[0]) return true;
+          entry.resolve();
+          return false;
+        });
+      }
+      this.#inclineQueue.push({ bytes, resolve, reject });
+      this.#drain().catch(() => {});
+    });
+  }
+
+  async #writeIncline({ bytes, resolve, reject }) {
+    const characteristic = this.#incline;
+    try {
+      if (!characteristic) return resolve();
+      this.log?.info(`Incline → ${toHex(new DataView(bytes.buffer))}`);
+      // The control point takes writes without response; with response where it says so.
+      if (characteristic.properties?.write || typeof characteristic.writeValueWithoutResponse !== "function") await characteristic.writeValueWithResponse(bytes);
+      else await characteristic.writeValueWithoutResponse(bytes);
+      resolve();
+    } catch (error) {
+      this.log?.error(`Incline write failed: ${error.message}`);
+      reject(error);
+    }
   }
 
   #emitMerged(source, reading) {
@@ -283,16 +395,28 @@ export class SmartTrainer extends Emitter {
     // Refused before (another app held it): ask again now and then, it may be free.
     if (!this.#controlled && !this.#writing && this.#now() - this.#lastControlAttempt >= CONTROL_RETRY_MS) await this.#takeControl();
     this.#pending = bytes;
+    return this.#drain();
+  }
+
+  /**
+   * The one writer: resistance first, then tilt (GOCARMO Ride), one GATT
+   * operation at a time. A failed tilt write only fails that tilt.
+   */
+  #drain() {
     if (this.#writing) return this.#writing;
     this.#writing = (async () => {
       try {
-        while (this.#pending !== null) {
-          const next = this.#pending;
-          this.#pending = null;
-          await this.#controlPoint.writeValueWithResponse(next);
+        while (this.#pending !== null || this.#inclineQueue.length > 0) {
+          if (this.#pending !== null) {
+            const next = this.#pending;
+            this.#pending = null;
+            await this.#controlPoint.writeValueWithResponse(next);
+          } else await this.#writeIncline(this.#inclineQueue.shift());
         }
       } finally {
         this.#writing = null;
+        // A failed resistance write leaves the tilt waiting: carry on with it.
+        if (this.#inclineQueue.length > 0) this.#drain().catch(() => {});
       }
     })();
     return this.#writing;

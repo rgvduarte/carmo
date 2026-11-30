@@ -6,6 +6,7 @@ import { KnownDevices, MAX_CONTROLLERS, grantedDevices, whenInRange } from "../p
 import { RECONNECT_DELAYS_MS } from "../public/js/ble/reconnector.js";
 import { ZwiftController } from "../public/js/ble/zwiftController.js";
 import { fakeTrainer } from "./fakeBluetooth.js";
+import { INCLINE_SERVICE } from "../public/js/ble/incline.js";
 
 const FTMS = 0x1826;
 const BIKE_DATA = 0x2ad2;
@@ -101,7 +102,8 @@ test("a remembered trainer can be asked for by name and opened without the choos
   const fake = fakeTrainer({ name: "KICKR CORE", services: { [FTMS]: { [BIKE_DATA]: {} } } });
   await SmartTrainer.connect(fake.bluetooth, { names: ["KICKR CORE"] });
   assert.deepEqual(fake.bluetooth.requests[0].filters, [{ name: "KICKR CORE" }]);
-  assert.deepEqual(fake.bluetooth.requests[0].optionalServices, [FTMS, 0x1818], "services stay reachable with a name filter");
+  // GOCARMO Ride: plus the incline service, for bikes that tilt.
+  assert.deepEqual(fake.bluetooth.requests[0].optionalServices, [FTMS, 0x1818, INCLINE_SERVICE], "services stay reachable with a name filter");
 
   const known = fakeTrainer({ name: "KICKR CORE", services: { [FTMS]: { [BIKE_DATA]: {} } } });
   const opened = await SmartTrainer.open(known.device);

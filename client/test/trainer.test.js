@@ -6,6 +6,7 @@ import { PaddleTrainer, SimulatedTrainer, SmartTrainer, couldControlResistance }
 import { ReadingMerger } from "../public/js/ble/readingMerger.js";
 import { dataView } from "./helpers.js";
 import { fakeTrainer } from "./fakeBluetooth.js";
+import { INCLINE_SERVICE } from "../public/js/ble/incline.js";
 
 const FTMS = 0x1826;
 const BIKE_DATA = 0x2ad2;
@@ -101,7 +102,8 @@ test("asks the browser for FTMS or Cycling Power trainers", async () => {
   const { bluetooth } = await connect({ services: { [FTMS]: { [BIKE_DATA]: {} } } });
   const request = bluetooth.requests[0];
   assert.deepEqual(request.filters, [{ services: [FTMS] }, { services: [CPS] }]);
-  assert.deepEqual(request.optionalServices, [FTMS, CPS]);
+  // GOCARMO Ride: plus the incline service, for bikes that tilt.
+  assert.deepEqual(request.optionalServices, [FTMS, CPS, INCLINE_SERVICE]);
 });
 
 test("delivers FTMS data and takes control", async () => {

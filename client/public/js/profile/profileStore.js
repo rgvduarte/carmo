@@ -35,6 +35,10 @@ export const DEFAULT_PROFILE = Object.freeze({
   workoutCues: true,
   // A finished ride goes to Strava by itself after a countdown, once the rider is connected (they can switch it off).
   stravaAutoSend: true,
+  // GOCARMO Ride: physical tilt, off until the rider turns it on; the steepest it may go (%).
+  physicalTilt: false,
+  tiltMax: 10,
+  tiltAcknowledged: false,
   publicKey: null,
 });
 

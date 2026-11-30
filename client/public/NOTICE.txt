@@ -581,6 +581,39 @@ is described in `docs/gocarmo-server-settings.md`; in short:
   the menu shows, the limits, holding, the K key, hidden in workouts and
   the ramp, disabled without control).
 
+### 30.11.2026 — physical tilt for smart bikes that lean
+
+- **Physical tilt** (new `js/ble/incline.js`, `js/view/tiltPanel.js`;
+  `js/ble/devices.js`, `main.js`, `index.html`, `styles.css`,
+  `js/profile/profileStore.js`, `js/i18n/`): a smart bike that can lean
+  (it offers an incline control point on a vendor service,
+  `a026ee0b-…`/`a026e037-…`) follows the road's gradient, read 3 s of
+  riding ahead from the route profile. The real gradient, not the Climb
+  feel (which still sets only the resistance). Off until the rider turns
+  it on (a one-time safety prompt), then remembered; shown only when the
+  connected trainer has the service and does not say it cannot tilt.
+  Safety: clamped to the device's range (about −10 % to +19 %, or what it
+  reports) and the rider's maximum (5, 10, 15 or 20 %, default 10, also
+  for descents); moved at most 1 % a second; written at most once a second
+  and only on a change of 0.5 % or more; back to level when the ride
+  pauses or ends, when the page is hidden, when the setting is turned off,
+  before the trainer is disconnected and (best effort) when the page is
+  left. Tilting goes on in ERG and W Lock: resistance is controlled
+  separately. A big "Level" button levels the bike at once and turns the
+  setting off. "Test tilt" on the start screen moves the bike to 0 %,
+  +3 % and back to 0 %, each step after the rider agrees, and shows every
+  write and answer (also in the device report). The protocol (op code
+  0x66 and a signed 16-bit gradient in 1/100 %, answers 0xFE and events
+  0xFD) is taken as facts from public open-source driver code and a
+  published sniffed trace; no code was copied. The browser only opens the
+  service when the trainer is picked in its chooser, so the start screen
+  says so when a remembered trainer reconnected without it.
+- **Tests**: new `incline.test.js` (encoding, parsing, clamping, the ramp,
+  the write rate, levelling on pause, end, hide and off, the trainer's
+  write queue on a fake device, the test's steps, the panel);
+  `trainer.test.js` and `reconnect.test.js` expect the incline service
+  among the services asked for.
+
 ## Third-party material added by this fork
 
 - **Fonts** in `client/public/fonts/`: Anton (© The Anton Project Authors),

@@ -124,6 +124,9 @@ import { RideMetrics } from "./ride/rideMetrics.js";
 import { createMetricsPanel, metricsModel } from "./view/metricsPanel.js";
 // GOCARMO Ride: W Lock, the manual ERG on the ride HUD.
 import { createWattLock } from "./view/wattLock.js";
+// GOCARMO Ride: physical tilt for bikes that lean to the road.
+import { DEFAULT_TILT_MAX, InclineControl, gradeAhead, runTiltTest } from "./ble/incline.js";
+import { askInPanel, renderTiltPanel, tiltView } from "./view/tiltPanel.js";
 
 // Inside the OpenRadlr app: native Bluetooth, wake lock and file saving (docs/app.md).
 const nativeApp = installNativeApp();
@@ -711,6 +714,7 @@ function initSetup() {
     app.drawerByController = false;
   });
   initDiagnostics();
+  initTilt();
   initAbout();
   // Inside a frame (gocarmo.com/ride/): links and the Strava sign-in open in a new tab, never in the frame.
   app.framed = initFrame({
@@ -1424,8 +1428,9 @@ function applyRideMode(mode) {
 
 /** No trainer: the smart trainer card waits for one. */
 function dropTrainer() {
-  app.trainer?.disconnect();
+  disconnectTrainer(app.trainer);
   app.trainer = null;
+  renderTilt();
   renderDeviceLines();
   $("power-only-note").hidden = true;
   $("virtual-shifting-row").hidden = true;
@@ -1503,10 +1508,11 @@ function showTrainerControl(trainer) {
 }
 
 function useTrainer(trainer) {
-  app.trainer?.disconnect();
+  disconnectTrainer(app.trainer);
   app.trainer = trainer;
   app.lastTrainerDataAt = null;
   showTrainerControl(trainer);
+  useTilt(trainer);
   trainer.on("control", () => showTrainerControl(trainer));
 
   // Live check on the setup screen: the rider sees right away whether data arrives.
@@ -1653,6 +1659,133 @@ function notify(text, kind = "event") {
 
 // ---------------------------------------------------------- diagnostics ---
 
+/**
+ * GOCARMO Ride: physical tilt. One controller per trainer that can tilt; it
+ * follows the road while riding (see frame()) and levels the bike otherwise.
+ */
+function useTilt(trainer) {
+  app.tilt?.dispose();
+  app.tilt = null;
+  if (typeof trainer?.setTilt === "function") {
+    const control = new InclineControl({ send: (grade) => trainer.setTilt(grade), limits: () => trainer.tilt?.limits ?? null });
+    control.setMax(app.profile.tiltMax ?? DEFAULT_TILT_MAX);
+    control.on("change", () => renderTilt());
+    control.on("error", (error) => deviceLog.error(`Tilt failed: ${error.message}`));
+    trainer.on("tilt", (tilt) => {
+      if (app.tilt !== control) return;
+      control.observe(tilt.current);
+      control.setEnabled(tiltWanted(trainer));
+      renderTilt();
+    });
+    // The bike may have lost the last command while away.
+    trainer.on("reconnected", () => control.resync());
+    control.setEnabled(tiltWanted(trainer));
+    app.tilt = control;
+  }
+  renderTilt();
+}
+
+const tiltWanted = (trainer) => Boolean(app.profile.physicalTilt) && Boolean(trainer?.canTilt);
+
+/** Disconnects a trainer, levelling its bike first if it is tilted (best effort, at most 1.5 s). */
+function disconnectTrainer(trainer) {
+  const control = app.tilt;
+  const tilted = control && control.sent !== null && control.sent !== 0;
+  control?.dispose();
+  app.tilt = null;
+  if (!trainer) return;
+  if (!tilted || typeof trainer.setTilt !== "function") return trainer.disconnect();
+  const giveUp = new Promise((resolve) => setTimeout(resolve, 1500));
+  Promise.race([Promise.resolve(trainer.setTilt(0)), giveUp])
+    .catch(() => {})
+    .finally(() => trainer.disconnect());
+}
+
+function renderTilt() {
+  const trainer = lineTrainer();
+  const view = tiltView({ trainer, control: app.tilt, profile: app.profile, riding: Boolean(app.ride), testing: Boolean(app.tiltTesting) });
+  renderTiltPanel($, "tilt", view);
+  renderTiltPanel($, "ride-tilt", view);
+  $("tilt-max").value = String(app.profile.tiltMax ?? DEFAULT_TILT_MAX);
+}
+
+function setTiltEnabled(on) {
+  const trainer = lineTrainer();
+  // The first time on: what it does and how to stay safe.
+  if (on && !app.profile.tiltAcknowledged && !confirm(t("tilt.confirmOn"))) on = false;
+  app.profile = profiles.save({ ...app.profile, physicalTilt: on, ...(on && { tiltAcknowledged: true }) });
+  app.tilt?.setEnabled(tiltWanted(trainer));
+  renderTilt();
+}
+
+/** «Level»: the bike goes level at once and physical tilt switches off (the rider turns it on again). */
+function levelNow() {
+  app.profile = profiles.save({ ...app.profile, physicalTilt: false });
+  app.tilt?.setEnabled(false);
+  app.tilt?.levelNow();
+  deviceLog.info("Tilt: levelled by the rider");
+  notify(t("tilt.levelled"));
+  renderTilt();
+}
+
+async function testTilt() {
+  const trainer = lineTrainer();
+  if (!trainer?.canTilt || app.ride || app.tiltTesting) return;
+  app.tiltTesting = true;
+  renderTilt();
+  const status = $("tilt-test-status");
+  const shown = $("tilt-test-log");
+  const start = deviceLog.entries.length;
+  const lines = () => deviceLog.entries.slice(start).filter((entry) => /Incline|Tilt/.test(entry.message));
+  const off = deviceLog.on("entry", () => {
+    shown.hidden = false;
+    shown.textContent = lines().map((entry) => `[${entry.t}s] ${entry.message}`).join("\n");
+  });
+  status.textContent = "";
+  try {
+    const result = await runTiltTest({
+      trainer,
+      log: deviceLog,
+      ask: async (step) => {
+        status.textContent = "";
+        const answer = await askInPanel($, step);
+        if (answer && step !== "back") status.textContent = t("tilt.test.moving");
+        return answer;
+      },
+    });
+    status.textContent = t(result === "done" ? "tilt.test.done" : "tilt.test.cancelled");
+  } catch (error) {
+    status.textContent = t("tilt.test.failed", { message: error.message });
+  } finally {
+    off();
+    // The test moved the bike behind the controller's back: it is level now.
+    if (app.tilt) app.tilt.current = 0;
+    app.tiltTesting = false;
+    renderTilt();
+  }
+}
+
+function initTilt() {
+  $("tilt-enabled").addEventListener("change", (event) => setTiltEnabled(event.target.checked));
+  $("ride-tilt-enabled").addEventListener("change", (event) => setTiltEnabled(event.target.checked));
+  $("tilt-max").addEventListener("change", (event) => {
+    const max = Number(event.target.value) || DEFAULT_TILT_MAX;
+    app.profile = profiles.save({ ...app.profile, tiltMax: max });
+    app.tilt?.setMax(max);
+    renderTilt();
+  });
+  $("tilt-level").addEventListener("click", levelNow);
+  $("ride-tilt-level").addEventListener("click", levelNow);
+  $("tilt-test-start").addEventListener("click", () => testTilt());
+  // A hidden page runs its timers slowly, if at all: level until it is back.
+  document.addEventListener("visibilitychange", () => app.tilt?.hold(document.visibilityState === "hidden"));
+  // Leaving the page: one last "level" (it may not get out in time).
+  window.addEventListener("pagehide", () => {
+    if (app.tilt && app.tilt.sent !== null && app.tilt.sent !== 0) app.tilt.levelNow();
+  });
+  renderTilt();
+}
+
 function initDiagnostics() {
   $("build-label").addEventListener("click", () => {
     const details = buildLabel(app.info, BUILD).details;
@@ -1702,7 +1835,7 @@ function initDiagnostics() {
   };
   // Delegated: the ride's button is replaced with every new ride.
   document.addEventListener("click", (event) => {
-    const button = event.target.closest?.("#copy-diagnostics, #ride-copy-diagnostics");
+    const button = event.target.closest?.("#copy-diagnostics, #ride-copy-diagnostics, #tilt-copy");
     if (!button) return;
     copy(button);
   });
@@ -1958,6 +2091,8 @@ function endRide() {
   document.body.classList.remove("paddling");
   // Leave the trainer on a flat road, not holding the last ERG target.
   if (app.session && canControl(app.trainer)) Promise.resolve(app.trainer.setGrade(0)).catch(() => {});
+  // GOCARMO Ride: and the bike level again.
+  app.tilt?.follow(null);
   app.view3d?.dispose();
   app.studioView?.dispose();
   app.menuView?.dispose();
@@ -2903,6 +3038,8 @@ function finishRide() {
     },
     releaseTrainer: () => {
       if (app.session && canControl(app.trainer)) Promise.resolve(app.trainer.setGrade(0)).catch(() => {});
+      // GOCARMO Ride: finished: the bike goes level.
+      app.tilt?.follow(null);
     },
     exportable: canExportRide(app.trainer),
   });
@@ -4739,6 +4876,9 @@ function frame() {
 
   if (me && !app.finished) collectLemons(me);
   const ghost = me && !app.finished ? updateGhostLap(me, time) : null;
+  // GOCARMO Ride: the bike tilts to the road just ahead while riding; level when paused or finished.
+  const tilting = me && !app.finished && app.pausedFrom === null;
+  app.tilt?.follow(tilting ? gradeAhead(app.route, me.distance, me.speed) : null);
 
   const draft = me ? draftInfo(me, riders, app.route) : null;
   if (app.viewMode === "3d") {
