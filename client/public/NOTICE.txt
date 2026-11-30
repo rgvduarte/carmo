@@ -614,6 +614,36 @@ is described in `docs/gocarmo-server-settings.md`; in short:
   `trainer.test.js` and `reconnect.test.js` expect the incline service
   among the services asked for.
 
+### 30.11.2026 — ride files on a real map
+
+- **Where ride files land** (new `js/route/realMap.js`;
+  `js/ride/rideRecorder.js`, `main.js`, its module preload in `index.html`;
+  new `docs/gocarmo-maps.md`): the `.fit`, `.tcx` and `.gpx` files and the
+  FIT file sent to Strava no longer put a ride in the sea south of
+  Mallorca. Lanzarote Lava 180 goes back to the real roads it was made
+  from: the route's metres are turned back into latitude and longitude
+  around the first trackpoint of
+  `routes/sources/lanzarote-lava-180.gpx`, the inverse of how the route was
+  built (within 2.1 m of the source track, under 0.6 m for 99 % of a lap).
+  Every invented route (the valley routes and the velodrome) lands in open
+  countryside of the Alentejo south and east of Évora, 38.3–38.6° N,
+  8.0–7.5° W, each at its own spot (the larger ones at least 15 km apart),
+  with its shape and size kept; a route without a spot starts at
+  38.40° N, 7.84° W. Only the files change: `toFit`, `toTcx` and `toGpx` take
+  the ride's `routeId` and write moved copies of the samples, and `main.js`
+  passes it for every download and for Strava. The game keeps upstream's
+  positions (`js/route/geo.js` and every route's `geo` unchanged), so the
+  autosave, the ride image's track, splits and the ghost lap read the same
+  data as before; rides uploaded before this change stay where they were.
+  Rides stay virtual rides (Strava `VirtualRide`, FIT sub-sport, GPX
+  `<type>`), and the OpenStreetMap and Copernicus notice of Lanzarote Lava
+  180 is still in its GPX, its TCX and its Strava description. The spots
+  were chosen with water and place data that is not in the repository.
+- **Tests**: new `realMap.test.js` (Lanzarote against its source GPX, every
+  invented route inside the Alentejo box and apart from the others, shape
+  and size kept, the same positions in FIT, GPX and TCX, the FIT for Strava,
+  `main.js` passing the route, the game's own positions unchanged).
+
 ## Third-party material added by this fork
 
 - **Fonts** in `client/public/fonts/`: Anton (© The Anton Project Authors),

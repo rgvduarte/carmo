@@ -4,8 +4,13 @@
  * intervals.icu, TrainingPeaks and Garmin Connect all import with power,
  * cadence and heart rate. Positions (see route/geo.js) give the ride a map
  * track. Strava gets the FIT file: only FIT can say it was a virtual ride.
+ *
+ * GOCARMO Ride: given the ride's `routeId`, the files carry the positions on
+ * the real map (route/realMap.js): Lanzarote on its real roads, the invented
+ * routes in the Alentejo. The samples themselves keep the game's positions.
  */
 import { APP_NAME } from "../brand.js";
+import { realSamples } from "../route/realMap.js";
 import { encodeFitActivity } from "./fitFile.js";
 
 const xmlEscape = (text) =>
@@ -77,6 +82,15 @@ export class RideRecorder {
     return segments;
   }
 
+  /**
+   * GOCARMO Ride: the samples a file is written from: on the real map for a
+   * ride on `routeId` (null or an unknown id: the fallback spot), as recorded
+   * without one.
+   */
+  #exported(routeId) {
+    return routeId === undefined ? this.samples : realSamples(this.samples, routeId);
+  }
+
   /** Milliseconds of closed pauses within the recorded samples. */
   #pausedMs() {
     let paused = 0;
@@ -145,19 +159,22 @@ export class RideRecorder {
 
   /**
    * The ride as a FIT activity: a virtual ride with its own elevation (see
-   * fitFile.js); `indoor` for a spin class.
+   * fitFile.js); `indoor` for a spin class. GOCARMO Ride: `routeId`, the
+   * route the ride was on, puts the positions on the real map.
    */
-  toFit({ indoor = false, splits = [] } = {}) {
-    return encodeFitActivity(this.samples, this.summary(), { indoor, pauses: this.#closedPauses, splits });
+  toFit({ indoor = false, splits = [], routeId } = {}) {
+    return encodeFitActivity(this.#exported(routeId), this.summary(), { indoor, pauses: this.#closedPauses, splits });
   }
 
   /**
    * The ride as TCX, with positions where the sample has one.
-   * @param {{name?: string, splits?: object[], credit?: ?string}} [options] `splits` (see ride/splits.js): one `<Lap>` each, one lap over the whole ride without;
-   *   `credit`: the notice the route's data asks for (view/rideCardModel.js `routeDataCredit`), on its own line in `<Notes>` under the name
+   * @param {{name?: string, splits?: object[], credit?: ?string, routeId?: ?string}} [options] `splits` (see ride/splits.js): one `<Lap>` each, one lap over the whole ride without;
+   *   `credit`: the notice the route's data asks for (view/rideCardModel.js `routeDataCredit`), on its own line in `<Notes>` under the name;
+   *   GOCARMO Ride: `routeId`, the route the ride was on, puts the positions on the real map
    */
-  toTcx({ name = APP_NAME, splits = [], credit = null } = {}) {
+  toTcx({ name = APP_NAME, splits = [], credit = null, routeId } = {}) {
     if (this.samples.length === 0) throw new Error("nothing recorded yet");
+    const exported = this.#exported(routeId);
     const start = iso(this.samples[0].t);
     const summary = this.summary();
     const trackpoints = (samples) =>
@@ -184,9 +201,9 @@ export class RideRecorder {
     const laps = splits.length
       ? splits.map((split, i) => {
           const end = i === splits.length - 1 ? split.endIndex + 1 : split.endIndex;
-          return lapXml(iso(split.startT), split.durationS, split.distanceM, Math.round((split.avgPower * split.durationS) / 1000), split.kind === "distance" ? "Distance" : "Location", this.samples.slice(split.startIndex, end)); // i18n-ok
+          return lapXml(iso(split.startT), split.durationS, split.distanceM, Math.round((split.avgPower * split.durationS) / 1000), split.kind === "distance" ? "Distance" : "Location", exported.slice(split.startIndex, end)); // i18n-ok
         })
-      : [lapXml(start, summary.durationS, summary.distanceM, summary.kilojoules, "Manual", this.samples)]; // i18n-ok
+      : [lapXml(start, summary.durationS, summary.distanceM, summary.kilojoules, "Manual", exported)]; // i18n-ok
     return `<?xml version="1.0" encoding="UTF-8"?>
 <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">
 <Activities><Activity Sport="Biking"><Id>${start}</Id>
@@ -203,12 +220,13 @@ ${laps.join("\n")}
    * heart rate and cadence Garmin's TrackPointExtension. Samples without a
    * position are left out. `credit`, the notice the route's data asks for
    * (view/rideCardModel.js `routeDataCredit`), is the file's and the track's
-   * `<desc>`.
-   * @param {{name?: string, credit?: ?string}} [options]
+   * `<desc>`. GOCARMO Ride: `routeId`, the route the ride was on, puts the
+   * positions on the real map.
+   * @param {{name?: string, credit?: ?string, routeId?: ?string}} [options]
    */
-  toGpx({ name = APP_NAME, credit = null } = {}) {
+  toGpx({ name = APP_NAME, credit = null, routeId } = {}) {
     if (this.samples.length === 0) throw new Error("nothing recorded yet");
-    const located = this.segments()
+    const located = this.segments(this.#exported(routeId))
       .map((segment) => segment.filter(hasPosition))
       .filter((segment) => segment.length > 0);
     if (located.length === 0) throw new Error("the ride has no positions");

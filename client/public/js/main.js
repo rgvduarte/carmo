@@ -2974,23 +2974,25 @@ function initFinish() {
   $("back-to-start").addEventListener("click", () => leaveRide());
   $("download-tcx").addEventListener("click", () => {
     if (!canExportRide(app.trainer)) return;
-    const tcx = app.recorder.toTcx({ name: rideName(), splits: app.finishSplits, credit: routeDataCredit(app.rideRoute.id) });
+    const tcx = app.recorder.toTcx({ name: rideName(), splits: app.finishSplits, credit: routeDataCredit(app.rideRoute.id), routeId: exportRouteId() });
     saveFiles([{ blob: new Blob([tcx], { type: "application/vnd.garmin.tcx+xml" }), name: rideFileName(app.recorder.samples[0].t, app.rideRoute.id) }]);
     rideKept();
   });
   $("download-fit").addEventListener("click", () => {
     if (!canExportRide(app.trainer)) return;
-    saveFiles([{ blob: new Blob([app.recorder.toFit({ indoor: Boolean(app.studio), splits: app.finishSplits })], { type: "application/vnd.ant.fit" }), name: rideFileName(app.recorder.samples[0].t, app.rideRoute.id, "fit") }]);
+    saveFiles([{ blob: new Blob([app.recorder.toFit({ indoor: Boolean(app.studio), splits: app.finishSplits, routeId: exportRouteId() })], { type: "application/vnd.ant.fit" }), name: rideFileName(app.recorder.samples[0].t, app.rideRoute.id, "fit") }]);
     rideKept();
   });
   $("download-gpx").addEventListener("click", () => {
     if (!canExportRide(app.trainer)) return;
-    const gpx = app.recorder.toGpx({ name: rideName(), credit: routeDataCredit(app.rideRoute.id) });
+    const gpx = app.recorder.toGpx({ name: rideName(), credit: routeDataCredit(app.rideRoute.id), routeId: exportRouteId() });
     saveFiles([{ blob: new Blob([gpx], { type: "application/gpx+xml" }), name: rideFileName(app.recorder.samples[0].t, app.rideRoute.id, "gpx") }]);
     rideKept();
   });
 }
 
+// GOCARMO Ride: the route whose spot on the real map the ride files take (route/realMap.js); none for a studio class.
+const exportRouteId = () => (app.studio ? null : app.rideRoute.id);
 const rideName = () => (app.eventRide ? eventRideName(app.eventRide.kind, app.eventRide.routeName) : `${APP_NAME} · ${app.rideRoute.name}`);
 
 /** The finished ride's numbers for the dialog: the same ones as on the ride image, then what only the game counts. */
@@ -3171,7 +3173,7 @@ function mountUpload(prefix, recorder, name, { indoor, routeId = null, splits = 
     receipts: app.uploadReceipts,
     key: uploadKey(app.stravaAccount?.athlete_id, recorder.samples[0].t),
     account: app.stravaAccount,
-    makeFile: () => recorder.toFit({ indoor, splits }),
+    makeFile: () => recorder.toFit({ indoor, splits, routeId }),
     name,
     // A class in the studio is no virtual ride on a map; the start gives every attempt at one ride one id on Strava;
     // the route lets the server add the notice of a route made from others' data to the description.
@@ -3486,7 +3488,7 @@ function initRecovery() {
     const snapshot = app.unfinished;
     if (!snapshot) return;
     const recorder = recorderOf(snapshot);
-    saveFiles([{ blob: new Blob([recorder.toFit({ indoor: snapshot.studio })], { type: "application/vnd.ant.fit" }), name: rideFileName(recorder.samples[0].t, snapshot.routeId, "fit") }]);
+    saveFiles([{ blob: new Blob([recorder.toFit({ indoor: snapshot.studio, routeId: snapshot.studio ? null : snapshot.routeId })], { type: "application/vnd.ant.fit" }), name: rideFileName(recorder.samples[0].t, snapshot.routeId, "fit") }]);
     kept();
   });
   $("unfinished-photos").addEventListener("click", async () => {
