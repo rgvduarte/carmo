@@ -82,10 +82,23 @@ distance from each exported position to the source GPX track: median
 corner). The test requires under 10 m. Elevation is the game's own.
 
 The notice the Lanzarote data asks for is unchanged: the GPX `<desc>` and the
-TCX `<Notes>` carry it, and the server adds it to the Strava description:
-Road geometry © OpenStreetMap contributors, ODbL. Elevation: Copernicus DEM
-GLO-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018,
-provided under COPERNICUS by the European Union and ESA.
+TCX `<Notes>` carry it, and the server adds it to the Strava description
+(`ROUTE_DATA_CREDIT` in `client/public/js/view/rideCardModel.js`, word for
+word):
+
+> © OpenStreetMap contributors, ODbL · Elevation produced using Copernicus
+> WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
+> 2014-2018 provided under COPERNICUS by the European Union and ESA; all
+> rights reserved
+
+The road geometry is © OpenStreetMap contributors, under the Open Database
+Licence (https://www.openstreetmap.org/copyright). A `.fit` file has no text
+field for this notice; a hand-uploaded `.fit` relies on the credit in the
+game, the ride image and this repository.
+
+The spots for the invented routes were chosen during development with
+OpenStreetMap-derived water polygons and GeoNames town positions; none of
+that data is in this repository.
 
 ### Invented routes
 
